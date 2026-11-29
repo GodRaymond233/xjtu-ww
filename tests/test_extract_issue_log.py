@@ -16,8 +16,10 @@ SPEC.loader.exec_module(extract_issue_log)
 
 class ExtractIssueLogTest(unittest.TestCase):
     def test_accepts_expected_github_attachment_url(self):
-        url = "https://github.com/user-attachments/files/30814966/xjtuww-log.zip"
-        self.assertEqual(url, extract_issue_log.validate_attachment_url(url))
+        for name in ("XJTU-WW-log.zip", "xjtuww-log.zip"):
+            url = f"https://github.com/user-attachments/files/30814966/{name}"
+            with self.subTest(name=name):
+                self.assertEqual(url, extract_issue_log.validate_attachment_url(url))
 
     def test_rejects_non_github_and_lookalike_urls(self):
         invalid_urls = [
@@ -37,7 +39,8 @@ class ExtractIssueLogTest(unittest.TestCase):
             archive_path = root / "archive.zip"
             output_root = root / "output"
             with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
-                archive.writestr("xjtuww-log/logs/ok-script.log", "diagnostic log\n")
+                archive.writestr("xjtuww-log/logs/xjtu-ww.log", "diagnostic log\n")
+                archive.writestr("xjtuww-log/logs/ok-script.log", "older log\n")
                 archive.writestr(
                     "xjtuww-log/screenshots/task/first.png",
                     b"\x89PNG\r\n\x1a\nimage data",
@@ -178,7 +181,7 @@ class ExtractIssueLogTest(unittest.TestCase):
                 archive.writestr("b/logs/OK-SCRIPT.LOG", "second")
 
             with self.assertRaisesRegex(
-                extract_issue_log.UnsafeArchiveError, "multiple logs/ok-script.log"
+                extract_issue_log.UnsafeArchiveError, "multiple matching diagnostic logs"
             ):
                 extract_issue_log.extract_archive(
                     archive_path, Path(directory) / "output"

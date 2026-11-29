@@ -64,7 +64,7 @@ def validate_attachment_url(url: str) -> str:
         or len(parts) != 5
         or parts[:3] != ("/", "user-attachments", "files")
         or not parts[3].isdigit()
-        or path.name.casefold() != "xjtuww-log.zip"
+        or path.name.casefold() not in {"xjtu-ww-log.zip", "xjtuww-log.zip"}
         or parsed.query
         or parsed.fragment
         or parsed.username
@@ -72,7 +72,7 @@ def validate_attachment_url(url: str) -> str:
         or parsed.port is not None
     ):
         raise UnsafeArchiveError(
-            "expected an https://github.com/user-attachments/files/<id>/xjtuww-log.zip URL"
+            "expected a GitHub issue attachment named XJTU-WW-log.zip or xjtuww-log.zip"
         )
     return url
 
@@ -125,20 +125,24 @@ def validate_member(info: zipfile.ZipInfo, label: str, maximum_size: int) -> Non
 
 
 def select_log(archive: zipfile.ZipFile) -> tuple[zipfile.ZipInfo, tuple[str, ...]]:
-    matches = [
-        (info, normalized_parts(info))
-        for info in archive.infolist()
-        if not info.is_dir()
-        and tuple(part.casefold() for part in normalized_parts(info)[-2:])
-        == ("logs", "ok-script.log")
-    ]
+    by_name = {"xjtu-ww.log": [], "ok-script.log": []}
+    for info in archive.infolist():
+        if info.is_dir():
+            continue
+        parts = normalized_parts(info)
+        if len(parts) >= 2 and parts[-2].casefold() == "logs":
+            name = parts[-1].casefold()
+            if name in by_name:
+                by_name[name].append((info, parts))
+
+    matches = by_name["xjtu-ww.log"] or by_name["ok-script.log"]
     if not matches:
-        raise UnsafeArchiveError("archive does not contain logs/ok-script.log")
+        raise UnsafeArchiveError("archive does not contain logs/xjtu-ww.log or logs/ok-script.log")
     if len(matches) > 1:
-        raise UnsafeArchiveError("archive contains multiple logs/ok-script.log files")
+        raise UnsafeArchiveError("archive contains multiple matching diagnostic logs")
 
     log, parts = matches[0]
-    validate_member(log, "logs/ok-script.log", MAX_LOG_BYTES)
+    validate_member(log, "diagnostic log", MAX_LOG_BYTES)
     return log, parts[:-2]
 
 
@@ -256,7 +260,7 @@ def extract_archive(
             with archive.open(log) as source, staged_log.open("wb") as output:
                 shutil.copyfileobj(source, output, length=1024 * 1024)
             if staged_log.stat().st_size != log.file_size:
-                raise UnsafeArchiveError("logs/ok-script.log size does not match ZIP metadata")
+                raise UnsafeArchiveError("diagnostic log size does not match ZIP metadata")
             diagnostics = parse_log_diagnostics(staged_log)
             (staging_root / "diagnostics.json").write_text(
                 json.dumps(diagnostics, ensure_ascii=False, indent=2) + "\n",
@@ -316,14 +320,14 @@ def download_and_extract(
     if output_root.exists():
         shutil.rmtree(output_root)
     with tempfile.TemporaryDirectory(prefix="xjtuww-issue-log-") as directory:
-        archive_path = Path(directory) / "xjtuww-log.zip"
+        archive_path = Path(directory) / "attachment.zip"
         download_archive(url, archive_path)
         return extract_archive(archive_path, output_root)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("url", help="GitHub xjtuww-log.zip issue attachment URL")
+    parser.add_argument("url", help="GitHub issue attachment URL for an exported diagnostic ZIP")
     args = parser.parse_args()
 
     try:
