@@ -2,6 +2,12 @@
 
 El historial comienza en v3.0.0.
 
+## v1.5.2 (2026-11-30)
+
+- En ejecución sin interfaz, la clase de ventana y el AppUserModelID del notificador de la bandeja usan la identidad XJTU-WW, igual que la interfaz gráfica.
+- Las tareas programadas creadas desde XJTU-WW muestran XJTU-WW como autor en el Programador de tareas.
+- El triaje de incidencias en GitHub acepta el archivo de diagnóstico que exporta esta aplicación (`XJTU-WW-log.zip`), además de los adjuntos antiguos.
+
 ## v1.5.1 (2026-11-28)
 
 - La versión portátil solicita permisos de administrador al iniciarse. Al reparar un acceso directo, conserva sus argumentos y su configuración de administrador.

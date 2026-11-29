@@ -2,6 +2,12 @@
 
 Release history starts at v3.0.0.
 
+## v1.5.2 (2026-11-30)
+
+- Headless runs now register the tray notifier's window class and AppUserModelID under the XJTU-WW identity, matching the graphical build.
+- Scheduled tasks created from XJTU-WW list XJTU-WW as their author in Task Scheduler.
+- GitHub issue triage accepts the diagnostic archive this app exports (`XJTU-WW-log.zip`), alongside legacy attachments.
+
 ## v1.5.1 (2026-11-28)
 
 - The portable app now requests administrator access when it starts. Shortcuts keep their custom arguments and administrator setting.

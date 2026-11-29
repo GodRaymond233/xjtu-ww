@@ -40,7 +40,6 @@ UPLOAD_TEAM_URL = "https://github.com/GodRaymond233/xjtu-ww"
 WORKSHOP_BUNDLE_DIR = Path(__file__).resolve().parent.parent.parent / "workshop_bundle"
 WORKSHOP_INDEX = WORKSHOP_BUNDLE_DIR / "teams.json"
 WORKSHOP_CODES_DIR = WORKSHOP_BUNDLE_DIR / "codes"
-WORKSHOP_USER_AGENT = "xjtuww-workshop"
 logger = Logger.get_logger(__name__)
 
 # The team list marks each team with a haloed dot, and both switch buttons wear the

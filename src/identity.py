@@ -1,8 +1,9 @@
 """Runtime identity layer.
 
 This build rebrands process identity, logs, single-instance markers, window
-classes and notifications. Custom scripts keep the framework's canonical
-directories so discovery, template editing and packaging share one location.
+classes, notifications and scheduled-task authors. Custom scripts keep the
+framework's canonical directories so discovery, template editing and packaging
+share one location.
 """
 
 import logging
@@ -15,6 +16,11 @@ PROCESS_TAG = 'xjtu-ww'
 MUTEX_PREFIX = 'xjtu-ww-singleton.'
 OVERLAY_WINDOW_CLASS = 'xjtu.Overlay'
 NOTIFIER_APP_USER_MODEL_ID = 'xjtu.ww.shell'
+# The headless notifier registers "ok-script.SystemNotifier.<id>" inline.
+NOTIFIER_WINDOW_CLASS_PREFIX = 'xjtu.SystemNotifier'
+UPSTREAM_NOTIFIER_WINDOW_CLASS_PREFIX = 'ok-script.SystemNotifier'
+# Task Scheduler XML written by ok-script names ok-script as the author.
+UPSTREAM_SCHEDULED_TASK_AUTHOR = 'ok-script'
 LOG_BASENAME = 'xjtu-ww'
 
 # Keep the framework's canonical paths for discovery, editing and packaging.
@@ -164,23 +170,106 @@ class _BoundWrapper:
         return bound
 
 
+def _rebrand_notifier_class(name):
+    """Rewrite the hidden window class ok-script's notifier registers."""
+    if isinstance(name, str) and name.startswith(UPSTREAM_NOTIFIER_WINDOW_CLASS_PREFIX):
+        return NOTIFIER_WINDOW_CLASS_PREFIX + name[len(UPSTREAM_NOTIFIER_WINDOW_CLASS_PREFIX):]
+    return name
+
+
+class _NotifierClassHooks:
+    """Rename notifier window classes while ok-script's notifier thread runs.
+
+    ``WindowsSystemNotifier._run`` builds its class name inline, so there is no
+    module global to edit. It does resolve ``win32gui.RegisterClass`` and
+    ``win32gui.CreateWindow`` at call time, so those two attributes are wrapped
+    for the thread's lifetime. Every other caller passes through unchanged.
+    """
+
+    def __init__(self, module):
+        self._module = module
+        self._originals = None
+
+    def install(self):
+        module = self._module
+        original_register, original_create = module.RegisterClass, module.CreateWindow
+
+        def RegisterClass(window_class, _original=original_register):
+            window_class.lpszClassName = _rebrand_notifier_class(window_class.lpszClassName)
+            return _original(window_class)
+
+        def CreateWindow(*args, _original=original_create):
+            if args:
+                args = (_rebrand_notifier_class(args[0]), *args[1:])
+            return _original(*args)
+
+        self._originals = (original_register, original_create)
+        module.RegisterClass = RegisterClass
+        module.CreateWindow = CreateWindow
+
+    def uninstall(self):
+        if self._originals is not None:
+            self._module.RegisterClass, self._module.CreateWindow = self._originals
+            self._originals = None
+
+
+def _set_process_app_user_model_id(app_id):
+    import ctypes
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+    except (AttributeError, OSError):
+        pass
+
+
 def _patch_notifications():
     """Rebrand the system notifier: AUMID, tray window class, balloon text."""
     from ok.notification import system as notifier_module
 
     original_init = notifier_module.WindowsSystemNotifier.__init__
     original_show = notifier_module.WindowsSystemNotifier.show
+    original_run = notifier_module.WindowsSystemNotifier._run
 
     def __init__(self, *args, _original=original_init, **kwargs):
         app_icon = kwargs.get('app_icon') or (args[1] if len(args) > 1 else None)
         _original(self, APP_TITLE, app_icon)
         self.app_id = NOTIFIER_APP_USER_MODEL_ID
+        # __init__ starts the notifier thread and waits for it, and that thread
+        # has already applied the upstream-derived id ("ok-script.<app>"). The
+        # process-wide id is last-writer-wins, so apply ours again now.
+        _set_process_app_user_model_id(self.app_id)
+
+    def _run(self, _original=original_run):
+        try:
+            import win32gui
+        except ImportError:
+            return _original(self)
+        hooks = _NotifierClassHooks(win32gui)
+        hooks.install()
+        try:
+            return _original(self)
+        finally:
+            hooks.uninstall()
 
     def show(self, title, message, error=False, _original=original_show):
         return _original(self, sanitize_text(title), sanitize_text(message), error)
 
     notifier_module.WindowsSystemNotifier.__init__ = _BoundWrapper(__init__)
     notifier_module.WindowsSystemNotifier.show = _BoundWrapper(show)
+    notifier_module.WindowsSystemNotifier._run = _BoundWrapper(_run)
+
+
+def _patch_scheduled_tasks():
+    """Name this app as the author of the tasks ok-script registers."""
+    from ok.util.windows_schedule import WindowsScheduleManager
+
+    original_generate = WindowsScheduleManager._generate_task_xml
+
+    def _generate_task_xml(self, *args, _original=original_generate, **kwargs):
+        xml = _original(self, *args, **kwargs)
+        return xml.replace(f'<Author>{UPSTREAM_SCHEDULED_TASK_AUTHOR}</Author>',
+                           f'<Author>{APP_TITLE}</Author>')
+
+    WindowsScheduleManager._generate_task_xml = _generate_task_xml
 
 
 def _patch_log_page():
@@ -274,6 +363,7 @@ def apply():
     _patch_mutex()
     _patch_window_classes()
     _patch_notifications()
+    _patch_scheduled_tasks()
     _patch_log_page()
     _export_ok_globals()
     from src.windows_runtime import apply as apply_windows_runtime

@@ -1,7 +1,5 @@
 .venv
 onnxocr/
-xjtu_scripts/
-xjtu_import/
 ok_tasks/
 ok_import/
 *.pyd
