@@ -3,6 +3,7 @@ import pathlib
 
 import setuptools
 from Cython.Build import cythonize
+from Cython.Compiler import Options
 from setuptools import Extension
 
 os.environ["PYTHONIOENCODING"] = "utf-8"
@@ -35,6 +36,17 @@ def collect_python_extensions(base_dir):
 
 
 extensions = collect_python_extensions("src")
+directives = {"language_level": "3", "embedsignature": False, "binding": False}
+# The optional upstream diagnosis task resolves a global logger only when choosing a level.
+diagnosis = next(ext for ext in extensions if ext.name == "src.task.DiagnosisTask")
+extensions.remove(diagnosis)
+compiled = cythonize(extensions, compiler_directives=directives)
+strict_names = Options.error_on_unknown_names
+try:
+    Options.error_on_unknown_names = False
+    compiled += cythonize([diagnosis], compiler_directives=directives)
+finally:
+    Options.error_on_unknown_names = strict_names
 
 setuptools.setup(
     name="xjtuww",
@@ -51,13 +63,5 @@ setuptools.setup(
         "License :: OSI Approved :: MIT License",
         "Operating System :: Microsoft :: Windows",
     ],
-    ext_modules=cythonize(
-        extensions,
-        compiler_directives={
-            "language_level": "3",
-            "embedsignature": False,
-            "binding": False,
-        },
-        nthreads=0,
-    ),
+    ext_modules=compiled,
 )

@@ -2,6 +2,11 @@
 
 El historial comienza en v3.0.0.
 
+## v1.5.4 (2026-11-30)
+
+- El combate integrado, las rotaciones, la gestión de Ecos, las tareas diarias de varias cuentas y el cierre del Jardín semanal siguen las reglas de ok-ww v3.8.18. Se incluyen la opción de usar una caja de Ecos para completar la actividad diaria y la rotación actualizada de Lily.
+- Las rotaciones del taller solo se aplican al equipo de tres personajes correspondiente cuando están activadas. Al volver al modo integrado o salir del equipo se recuperan las rotaciones integradas.
+
 ## v1.5.3 (2026-11-30)
 
 - El combate integrado, las rotaciones, la gestión de Ecos, las tareas diarias de varias cuentas y el cierre del Jardín semanal siguen las reglas de ok-ww v3.8.18. Se incluyen la opción de usar una caja de Ecos para completar la actividad diaria y la rotación actualizada de Lily.
