@@ -1,7 +1,7 @@
 import re
+import math
 import time
 import unicodedata
-import math
 
 import cv2
 import numpy as np
@@ -69,9 +69,9 @@ class BaseCombatTask(CombatCheck):
         self._abyss_combat_active = False
         self._abyss_timer_checked_at = 0
         self._abyss_timer_value = None
-        self.con_full_size = {str(index): 0 for index in range(6)}
 
         self.char_texts = ['char_1_text', 'char_2_text', 'char_3_text']
+        self.con_full_size = {str(index): 0 for index in range(6)}
         self.add_text_fix({'Ｅ': 'e'})
         self.use_liberation = True
         # 由副本恢复循环维护: 本轮从信标直接进本时, 退本即回到信标并自动回血
@@ -560,7 +560,6 @@ class BaseCombatTask(CombatCheck):
             wait_combat_time (int, optional): 等待进入战斗状态的超时时间 (秒)。默认为 200。
             raise_if_not_found (bool, optional): 如果未找到战斗状态是否抛出异常。默认为 True。
         """
-        result = True
         if wait_combat_time > 0:
             result = self.wait_combat(target=target, time_out=wait_combat_time, raise_if_not_found=raise_if_not_found)
         if self.switch_healer_enabled():
@@ -571,12 +570,11 @@ class BaseCombatTask(CombatCheck):
             while self.in_combat():
                 logger.debug(f'combat_once loop {self.chars}')
                 self.get_current_char().perform()
-        except CharDeadException:
-            raise
+        except CharDeadException as e:
+            raise e
         except NotInCombatException as e:
             logger.info(f'combat_once out of combat break {e}')
-        finally:
-            self.combat_end()
+        self.combat_end()
         if self.switch_healer_enabled():
             self.switch_healer()
         self.wait_in_team_and_world(time_out=10, raise_if_not_found=False)
@@ -771,11 +769,10 @@ class BaseCombatTask(CombatCheck):
         for char in candidates:
             switch_priority = char.get_switch_priority(current_char=current_char, has_intro=has_intro,
                                                        target_low_con=target_low_con)
-            effective_priority = self._effective_switch_priority(
-                char, current_char, has_intro, target_low_con, priority=switch_priority)
-            if switch_priority > SwitchPriority.NO and effective_priority == SwitchPriority.NO:
+            effective = self._effective_switch_priority(char, current_char, has_intro, target_low_con, switch_priority)
+            if switch_priority > SwitchPriority.NO and effective == SwitchPriority.NO:
                 locked_healers.append(char)
-            switch_priority = effective_priority
+            switch_priority = effective
             self._log_switch_candidate(char, switch_priority)
             if switch_priority > SwitchPriority.NO:
                 prioritized_candidates.append((switch_priority, char))
@@ -865,39 +862,44 @@ class BaseCombatTask(CombatCheck):
         last_click = 0
         start = time.time()
         while True:
-            if not (switch_to.is_character(ShoreKeeper) and has_intro):
+            in_team, current_index, _ = self.in_team()
+            already_switched = in_team and current_index == switch_to.index
+            if not already_switched and not (isinstance(switch_to, ShoreKeeper) and has_intro):
                 self.check_combat()
             now = time.time()
-            _, current_index, _ = self.in_team()
-            if current_index == current_char.index:
+            if in_team and current_index == current_char.index:
                 self.update_lib_portrait_icon()
-                refreshed_has_intro = has_intro or current_char.is_con_full()
-                if refreshed_has_intro != has_intro:
-                    has_intro = refreshed_has_intro
-                    switch_to = self._choose_switch_target(current_char, has_intro,
-                                                           target_low_con=target_low_con)
-                    if not switch_to or switch_to == current_char:
-                        logger.warning(
-                            f"{current_char} can't find next char to switch to after intro refresh, "
-                            f"performing too fast add a normal attack")
-                        current_char.continues_normal_attack(0.2)
-                        return
-                    logger.info(f'switch_next_char refreshed target after intro became available: {switch_to}')
+                if not has_intro and current_char.is_con_full():
+                    self.sleep(0.02)
+                    if current_char.is_con_full():
+                        has_intro = True
+                        switch_to = self._choose_switch_target(current_char, has_intro,
+                                                               target_low_con=target_low_con)
+                        if not switch_to or switch_to == current_char:
+                            logger.warning(
+                                f"{current_char} can't find next char to switch to after intro "
+                                f"refresh, performing too fast add a normal attack")
+                            current_char.continues_normal_attack(0.2)
+                            return
+                        logger.info(
+                            f'switch_next_char refreshed target after intro became available: '
+                            f'{switch_to}')
                 self._apply_intro_flags(current_char, switch_to, has_intro)
                 if has_intro:
                     current_char.f_break(check_f_on_switch=True)
-            if switch_to.wait_switch():
-                self.click()
-                self.sleep(0.1)
-                continue
-            if now - last_click > 0.1:
-                self.send_key(switch_to.index + 1)
-                self.sleep(0.001)
-                last_click = now
-                self.log_debug('switch not detected, send click')
-                self.click()
-                self.sleep(0.001)
-            in_team, current_index, size = self.in_team()
+            if not already_switched:
+                if switch_to.wait_switch():
+                    self.click()
+                    self.sleep(0.1)
+                    continue
+                if now - last_click > 0.1:
+                    self.send_key(switch_to.index + 1)
+                    self.sleep(0.001)
+                    last_click = now
+                    self.log_debug('switch not detected, send click')
+                    self.click()
+                    self.sleep(0.001)
+                in_team, current_index, _ = self.in_team()
             if not in_team:
                 logger.info(f'not in team while switching chars_{current_char}_to_{switch_to} {now - start}')
                 # if self.debug:
@@ -1005,18 +1007,21 @@ class BaseCombatTask(CombatCheck):
     def combat_end(self):
         """战斗结束时调用的清理方法。"""
         current_char = self.get_current_char(raise_exception=False)
-        try:
-            if current_char:
-                current_char.on_combat_end(self.chars)
-        finally:
-            for char in self.chars:
-                if char:
-                    char.reset_state()
+        if current_char:
+            current_char.on_combat_end(self.chars)
+        for char in self.chars:
+            if char:
+                char.reset_state()
 
     def switch_healer(self):
         if self.switch_healer_enabled():
             current_char = self.get_current_char()
-            has_healer = any(char and char.is_healer for char in self.chars)
+            has_healer = any(
+                char and char.is_healer
+                and char.get_switch_priority(current_char=current_char, has_intro=False)
+                > SwitchPriority.NO
+                for char in self.chars
+            )
             if current_char and not current_char.is_healer and has_healer:
                 current_char.switch_other_char(allow_auto_combat=True)
 
@@ -1089,7 +1094,7 @@ class BaseCombatTask(CombatCheck):
 
     def has_char(self, char_cls):
         for char in self.chars:
-            if char is not None and char.is_character(char_cls):
+            if isinstance(char, char_cls):
                 return char
 
     def load_chars(self):
@@ -1115,7 +1120,6 @@ class BaseCombatTask(CombatCheck):
                 logger.info(f'team size changed to 2')
 
         apply_team_char_classes(self, self.chars)
-
         for char in self.chars:
             if char is not None:
                 char.reset_state()
@@ -1238,8 +1242,7 @@ class BaseCombatTask(CombatCheck):
         target_index = self._ensure_ring_index()
         image = box.crop_frame(self.frame)
         percent = self.measure_con_arc(image, target_index)
-        # Workshop soft-full checks still use the learned colour area.
-        if percent == 1:
+        if percent == 1 and any(type(c).__module__.startswith('xjtu_team_') for c in self.chars):
             area, _ = self.count_rings(image, con_colors[target_index],
                                        1500 / 3840 / 2160 * self.screen_width * self.screen_height)
             if area > 0:
@@ -1297,8 +1300,7 @@ class BaseCombatTask(CombatCheck):
         bin_size = 360 / CON_ANGLE_BINS
         counts = np.bincount((angles[mask] / bin_size).astype(int) % CON_ANGLE_BINS,
                              minlength=CON_ANGLE_BINS)
-        min_pixels = max(1, round(CON_MIN_PIXELS_PER_BIN * (h / 63) ** 2))
-        covered = counts >= min_pixels
+        covered = counts >= CON_MIN_PIXELS_PER_BIN
         if covered.all():
             return 1
         if not covered.any():

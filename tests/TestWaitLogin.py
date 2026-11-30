@@ -130,11 +130,10 @@ class TestWaitLogin(unittest.TestCase):
         task.back.assert_not_called()
 
     def test_login_timeout_only_queues_exit_for_exit_after_task(self):
-        for exit_after, protected in ((True, False), (False, False), (True, True)):
-            with self.subTest(exit_after=exit_after, protected=protected):
+        for exit_after in (True, False):
+            with self.subTest(exit_after=exit_after):
                 executor = Mock()
                 executor.current_task.exit_after_task = exit_after
-                executor.current_task.continue_on_login_timeout = protected
                 task = SimpleNamespace(tr=str, info_set=Mock(), executor=executor, logged_in=False)
 
                 def wait_for_world(*args, **kwargs):
@@ -145,7 +144,7 @@ class TestWaitLogin(unittest.TestCase):
                 with self.assertRaisesRegex(CannotFindException, 'Timed out on the game login screen'):
                     BaseWWTask.ensure_main(task)
 
-                if exit_after and not protected:
+                if exit_after:
                     task.executor.submit.assert_called_once_with(communicate.quit.emit, name='quit after login timeout')
                 else:
                     task.executor.submit.assert_not_called()

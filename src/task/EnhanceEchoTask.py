@@ -20,11 +20,11 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = "⬆️ 批量强化声骸(游戏与本工具语言必须为简体/繁体中文)"
+        self.name = "⬆️ 批量强化声骸(游戏与okww语言必须为简体/繁体中文)"
         self.icon = task_icon('echo-upgrade')
         self.group_name = 'Echo Management'
         self.group_icon = task_icon('category-echo')
-        self.description = "点击B进入背包, 在过滤器中选择需要强化的声骸, 并按照等级从0排序后开始. 游戏语言须为简体/繁体中文."
+        self.description = "点击B进入背包, 在过滤器中选择需要强化的声骸, 并按照等级从0排序后开始."
         self.fail_reason = ""
         self.supported_languages = ["zh_CN", "zh_TW"]
         self.default_config.update({
@@ -159,28 +159,15 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
         self.fail_reason = ""
         invalid_count = 0
 
-        # Validate the entire OCR result before any rejection can mark an Echo as trash.
-        if not properties or len(properties) != len(values) or len(properties) > 5:
-            raise ValueError(self.tr('Cannot find the current main stat!'))
         paired_stats = []
         unmatched_values = values.copy()
-        known_properties = {'暴击', '暴击伤害', '攻击', '生命', '防御', '共鸣效率',
-                            '普攻伤害加成', '重击伤害加成', '共鸣解放伤害加成', '共鸣技能伤害加成'}
-        for prop in sorted(properties, key=lambda box: box.y):
-            if prop.name not in known_properties:
-                raise ValueError(self.tr('Cannot find the current main stat!'))
-            candidates = [value for value in unmatched_values
-                          if abs((prop.y + prop.height / 2) - (value.y + value.height / 2))
-                          <= max(prop.height, value.height) / 2]
-            if len(candidates) != 1:
-                raise ValueError(self.tr('Cannot find the current main stat!'))
-            value = candidates[0]
-            try:
-                parse_number(value.name)
-            except ValueError as error:
-                raise ValueError(self.tr('Cannot find the current main stat!')) from error
-            unmatched_values.remove(value)
-            paired_stats.append((prop.name, value.name))
+        for prop in properties:
+            matched_val_text = "0"
+            if unmatched_values:
+                closest_val = min(unmatched_values, key=lambda v: abs(prop.y - v.y))
+                matched_val_text = closest_val.name
+                unmatched_values.remove(closest_val)
+            paired_stats.append((prop.name, matched_val_text))
 
         total_count = len(paired_stats)
 
@@ -196,8 +183,26 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
 
         for p_raw, v_str in paired_stats:
             p = p_raw
-            if p in ('攻击', '生命', '防御'):
-                p += '百分比' if '%' in v_str or '％' in v_str else ''
+            if '暴击伤害' in p:
+                p = '暴击伤害'
+            elif '暴击' in p:
+                p = '暴击'
+            elif '攻击' in p:
+                p = '攻击' + ('百分比' if '%' in v_str or '％' in v_str else '')
+            elif '生命' in p:
+                p = '生命' + ('百分比' if '%' in v_str or '％' in v_str else '')
+            elif '防御' in p:
+                p = '防御' + ('百分比' if '%' in v_str or '％' in v_str else '')
+            elif '效率' in p:
+                p = '共鸣效率'
+            elif '普攻' in p:
+                p = '普攻伤害加成'
+            elif '重击' in p:
+                p = '重击伤害加成'
+            elif '解放' in p:
+                p = '共鸣解放伤害加成'
+            elif '技能' in p:
+                p = '共鸣技能伤害加成'
 
             v = parse_number(v_str)
 
@@ -343,7 +348,7 @@ class EnhanceEchoTask(BaseWWTask, FindFeature):
 
 
 def parse_number(text):
-    normalized = text.replace('％', '%').strip()
-    if not re.fullmatch(r'\d+(?:\.\d+)?\s*%?', normalized):
-        raise ValueError(text)
-    return float(normalized.rstrip('%').strip())
+    try:
+        return float(text.replace('％', '%').split('%')[0])
+    except (ValueError, IndexError):
+        return 0.0

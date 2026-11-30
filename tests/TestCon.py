@@ -21,9 +21,6 @@ class TestCon(TaskTestCase):
         con_full = self.task.get_current_char().is_con_full()
         self.assertTrue(con_full)
 
-        ring = str(self.task._ensure_ring_index())
-        self.assertGreater(self.task.con_full_size[ring], 0)
-
     def test_con_full2(self):
         self.task.do_reset_to_false()
         self.set_image('tests/images/in_combat.png')
@@ -73,17 +70,6 @@ class TestCon(TaskTestCase):
                 con = self.task.measure_con_arc(image, element)
                 self.assertGreaterEqual(con, low)
                 self.assertLessEqual(con, high)
-
-    def test_con_arc_scales_with_capture_resolution(self):
-        for name, element, is_full in (
-                ('con_arc_spectro_full', Elements.SPECTRO, True),
-                ('con_arc_spectro_96', Elements.SPECTRO, False),
-                ('con_arc_wind_empty', Elements.WIND, False)):
-            image = cv2.imread(f'tests/images/{name}.png')
-            for scale in (0.5, 2 / 3, 1, 4 / 3, 2):
-                with self.subTest(name=name, scale=scale):
-                    scaled = cv2.resize(image, None, fx=scale, fy=scale)
-                    self.assertEqual(self.task.measure_con_arc(scaled, element) == 1, is_full)
 
     def test_con_full6(self):
         self.task.do_reset_to_false()

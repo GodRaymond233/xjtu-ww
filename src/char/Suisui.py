@@ -48,6 +48,8 @@ class Suisui(BaseChar):
             self.cycle_start()
             if not self.has_intro:
                 if self.try_e():
+                    # do_perform switches once after this returns; switching here too
+                    # sent a second switch from a character no longer on field.
                     return
             self.click()
             self.cycle_sleep(self.ATTACK_INTERVAL)

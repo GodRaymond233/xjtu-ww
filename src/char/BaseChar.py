@@ -1,4 +1,5 @@
 import time  # noqa
+from abc import ABCMeta
 from enum import IntEnum, StrEnum  # noqa
 from typing import Any  # noqa
 
@@ -50,7 +51,7 @@ def get_default_buff_time(char_type=CharType.MAIN_DPS):
     return DEFAULT_BUFF_TIME_BY_TYPE.get(CharType(char_type or CharType.MAIN_DPS), 0)
 
 
-class BaseChar:
+class BaseChar(metaclass=ABCMeta):
     """角色基类，定义了游戏角色的通用属性和行为。
 
     AI editing guide:
@@ -80,6 +81,9 @@ class BaseChar:
                 setattr(self, name, getattr(old, name))
         if self.ring_index < 0 and old.ring_index >= 0:
             self.ring_index = old.ring_index
+
+    def is_character(self, character_cls):
+        return isinstance(self, character_cls)
 
     def __init__(self, task, index, char_name=None, confidence=1, ring_index=-1, char_type=CharType.MAIN_DPS,
                  buff_time=None):
@@ -126,15 +130,6 @@ class BaseChar:
         self.cycle_time_out = 1.1
         self.cycle_intro_time = 1.2
         self.target_box_short_combat_check = False
-
-    def is_character(self, character_cls):
-        """Match game identity independently of custom rotation inheritance."""
-        from src.char.CharFactory import char_dict
-        name = getattr(self, "char_name", None)
-        if not name:
-            return isinstance(self, character_cls)
-        info = char_dict.get(name)
-        return info is not None and issubclass(info["cls"], character_cls)
 
     def set_char_type(self, char_type=CharType.MAIN_DPS):
         """设置角色定位，默认为主输出。"""
@@ -390,7 +385,7 @@ class BaseChar:
             self.task.skip_combat_check = previous_skip_combat_check
 
     def alert_skill_failed(self):
-        self.task.log_error(self.task.tr('Click skill failed, check if the keybinding is correct in XJTU-WW settings!'),
+        self.task.log_error(self.task.tr('Click skill failed, check if the keybinding is correct in ok-ww settings!'),
                             notify=True)
         self.task.screenshot('click_resonance too long, breaking')
 
@@ -522,10 +517,8 @@ class BaseChar:
             check_fun = self.is_forte_full
         if check_fun():
             self.task.mouse_down()
-            try:
-                success = self.task.wait_until(lambda: not check_fun(), time_out=2)
-            finally:
-                self.task.mouse_up()
+            success = self.task.wait_until(lambda: not check_fun(), time_out=2)
+            self.task.mouse_up()
             self.sleep(0.05)
             return success
 
@@ -537,8 +530,6 @@ class BaseChar:
             interval (float, optional): 按键按下和释放的间隔。默认为 -1 (使用默认值)。
             down_time (float, optional): 按键按下的持续时间。默认为 0.01。
         """
-        if not self.task.use_liberation:
-            return False
         self._liberation_available = False
         self.task.send_key(self.get_liberation_key(), interval=interval, down_time=down_time, after_sleep=after_sleep)
 
@@ -865,17 +856,11 @@ class BaseChar:
     def need_fast_perform(self):
         current_char = self.task.get_current_char(raise_exception=False) if hasattr(self.task,
                                                                                     'get_current_char') else self
-        effective = getattr(type(self.task), '_effective_switch_priority', None)
         for char in getattr(self.task, 'chars', []):
             if char is None or char == current_char:
                 continue
-            if effective is not None:
-                priority = effective(self.task, char, current_char, False)
-            else:
-                priority = char.get_switch_priority(current_char=current_char, has_intro=False, target_low_con=False)
-                if char.healer_full_con_switch_locked():
-                    priority = SwitchPriority.NO
-            if priority >= SwitchPriority.MUST:
+            if char.get_switch_priority(current_char=current_char, has_intro=False,
+                                        target_low_con=False) >= SwitchPriority.MUST:
                 self.logger.info(f'In lock with {char}')
                 return True
         return False
@@ -941,16 +926,14 @@ class BaseChar:
             interval (float, optional): 每次发送按键的间隔。默认为 0.1。
             direction_key (str, optional): 如果指定，则在点击期间同时按下此键（如 'w'、'a'、's'、'd'）。
         """
-        try:
-            if direction_key is not None:
-                self.task.send_key_down(direction_key)
-                self.task.next_frame()
-            start = time.time()
-            while time.time() - start < duration:
-                self.task.click(interval=interval, key="right")
-        finally:
-            if direction_key is not None:
-                self.task.send_key_up(direction_key)
+        if direction_key is not None:
+            self.task.send_key_down(direction_key)
+            self.task.next_frame()
+        start = time.time()
+        while time.time() - start < duration:
+            self.task.click(interval=interval, key="right")
+        if direction_key is not None:
+            self.task.send_key_up(direction_key)
 
     def normal_attack(self):
         """执行一次普通攻击。"""
@@ -967,10 +950,8 @@ class BaseChar:
         self.check_combat()
         self.logger.debug('heavy attack start')
         self.task.mouse_down()
-        try:
-            self.sleep(duration)
-        finally:
-            self.task.mouse_up()
+        self.sleep(duration)
+        self.task.mouse_up()
         self.sleep(0.01)
         self.logger.debug('heavy attack end')
 
@@ -1026,11 +1007,23 @@ class BaseChar:
         return False
 
     def switch_other_char(self, allow_auto_combat=False):
-        target_index = (self.index + 1) % len(self.task.chars)
+        char_count = len(self.task.chars)
+        target_index = None
         for char in self.task.chars:
-            if char and char.is_healer and char.index != self.index:
+            if (char and char.is_healer and char.index != self.index
+                    and char.get_switch_priority(current_char=self, has_intro=False)
+                    > SwitchPriority.NO):
                 target_index = char.index
                 break
+        if target_index is None:
+            for offset in range(1, char_count):
+                char = self.task.chars[(self.index + offset) % char_count]
+                if (char and char.get_switch_priority(current_char=self, has_intro=False)
+                        > SwitchPriority.NO):
+                    target_index = char.index
+                    break
+        if target_index is None:
+            target_index = (self.index + 1) % char_count
         next_char = str(target_index + 1)
 
         from src.task.AutoCombatTask import AutoCombatTask

@@ -58,7 +58,7 @@ from src.char.Youhu import Youhu
 from src.char.Yuanwu import Yuanwu
 from src.char.Zani import Zani
 from src.char.Zhezhi import Zhezhi
-from src.char.CustomCharLoader import load_team_char_class, normalize_team, team_code_lock
+from src.char.CustomCharLoader import get_team_code_mode, load_team_char_class, normalize_team, team_code_lock, TEAM_CODE_MODE_IMPORT
 
 _char_dict_raw = {
     Labels.char_aalto: {'cls': Aalto, 'char_type': CharType.SUB_DPS,
@@ -179,6 +179,8 @@ def _get_buff_time(task, info):
 def _apply_char_config(task, char, info):
     if char and info:
         char.char_name = info['canonical_name']
+        char.set_char_type(_get_char_type(task, info))
+        char.set_buff_time(_get_buff_time(task, info))
         char.target_box_short_combat_check = info.get('target_box_short_combat_check', False)
     return char
 
@@ -199,14 +201,17 @@ def get_char_by_pos(task, box, index, old_char):
         info = char_dict.get(old_char.char_name)
         char = _find_registered_char(task, box, info)
         if char:
+            old_char._workshop_portrait_missing = False
             cls = info.get('cls')
-            if not old_char.is_character(cls):
+            if type(old_char).__module__.startswith('xjtu_team_') and isinstance(old_char, cls):
+                return old_char
+            if not isinstance(old_char, cls):
                 return _apply_char_config(task, cls(task, index, char_name=info['canonical_name'],
                                                     confidence=char.confidence,
                                                     ring_index=info.get('ring_index', -1),
                                                     char_type=_get_char_type(task, info),
                                                     buff_time=_get_buff_time(task, info)), info)
-            old_char.char_name = info['canonical_name']
+            _apply_char_config(task, old_char, info)
             return old_char
     if not char:
         char = task.find_best_match_in_box(box, char_names, threshold=0.6)
@@ -221,6 +226,7 @@ def get_char_by_pos(task, box, index, old_char):
                                                 buff_time=_get_buff_time(task, info)), info)
     task.log_info(task.tr('could not find char {index} {info} {highest_confidence}').format(index=index, info=info, highest_confidence=highest_confidence))
     if old_char:
+        old_char._workshop_portrait_missing = True
         return old_char
     if task.debug:
         task.screenshot(f'could not find char {index}')
@@ -228,41 +234,39 @@ def get_char_by_pos(task, box, index, old_char):
 
 
 def apply_team_char_classes(task, chars):
-    """Apply custom code only after the complete three-character team is known."""
-    if len(chars) != 3 or any(char is None for char in chars):
-        return chars
-    infos = [char_dict.get(char.char_name) for char in chars]
-    if any(info is None for info in infos):
-        return chars
-    builtin_classes = [info['cls'] for info in infos]
-    try:
-        team = normalize_team(builtin_classes)
-    except ValueError:
-        return chars
+    infos = [char_dict.get(char.char_name) if char is not None else None for char in chars]
+    builtins = [info['cls'] if info else None for info in infos]
+
     def build(classes):
-        replacements = []
-        for char, desired_cls, info in zip(chars, classes, infos):
-            if type(char) is desired_cls:
-                replacements.append(char)
+        members = []
+        for char, cls, info in zip(chars, classes, infos):
+            if cls is None or type(char) is cls:
+                members.append(char)
                 continue
-            replacement = desired_cls(
-                task, char.index, char_name=char.char_name, confidence=char.confidence,
-                ring_index=info.get('ring_index', -1), char_type=_get_char_type(task, info),
-                buff_time=_get_buff_time(task, info),
-            )
-            replacement.target_box_short_combat_check = info.get('target_box_short_combat_check', False)
-            replacement.adopt_runtime_state(char)
-            replacements.append(replacement)
-        return replacements
+            member = cls(task, char.index, char_name=char.char_name, confidence=char.confidence,
+                         ring_index=info.get('ring_index', -1), char_type=_get_char_type(task, info),
+                         buff_time=_get_buff_time(task, info))
+            if cls is info['cls']:
+                _apply_char_config(task, member, info)
+            else:
+                member.target_box_short_combat_check = info.get('target_box_short_combat_check', False)
+            member.adopt_runtime_state(char)
+            members.append(member)
+        return members
 
     with team_code_lock:
-        try:
-            replacements = build([load_team_char_class(cls, team, strict=True) for cls in builtin_classes])
-        except Exception as error:
-            from ok import Logger
-            Logger.get_logger(__name__).error(f'load whole workshop team failed for {team}: {error}')
-            replacements = build(builtin_classes)
-        chars[:] = replacements
+        if len(set(builtins)) == 3 and len(chars) == 3 and all(builtins) and not any(
+                getattr(char, '_workshop_portrait_missing', False) for char in chars):
+            team = normalize_team(builtins)
+            if get_team_code_mode(team) == TEAM_CODE_MODE_IMPORT:
+                try:
+                    chars[:] = build([load_team_char_class(cls, team, strict=True) for cls in builtins])
+                    return chars
+                except Exception as error:
+                    from ok import Logger
+                    Logger.get_logger(__name__).error(f'Could not load workshop team {team}: {error}')
+        if any(type(char).__module__.startswith('xjtu_team_') for char in chars):
+            chars[:] = build(builtins)
     return chars
 
 

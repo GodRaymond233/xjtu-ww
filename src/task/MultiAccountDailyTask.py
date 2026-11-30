@@ -11,7 +11,7 @@ from ok.task.exceptions import WaitFailedException
 from src.task.DailyTask import DailyTask
 from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
-from src.task.BaseWWTask import LOGIN_TEXTS, GameLoginTimeout
+from src.task.BaseWWTask import LOGIN_TEXTS
 from src.task.MouseResetTask import MouseResetTask
 from src.task.task_icons import task_icon
 
@@ -78,7 +78,6 @@ def select_combo_item(combo, index):
 
 
 class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
-    continue_on_login_timeout = True
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -101,26 +100,18 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         })
         self.done_set = set()
         self.all_accounts = set()
-        self.failed_accounts = set()
         self.support_schedule_task = True
 
     def _mark_done(self, account):
-        if account:
-            self.done_set.add(account)
+        normalized = normalize_account_name(account)
+        if normalized:
+            self.done_set.add(normalized)
 
     def _is_done(self, account):
-        return account in self.done_set or account in getattr(self, 'failed_accounts', set())
+        return normalize_account_name(account) in self.done_set
 
     def _same_account(self, left, right):
-        if not left or not right:
-            return False
-        if left == right:
-            return True
-        # OCR tolerance confirms a selection; it must never merge account identities.
-        normalized = normalize_account_name(left)
-        candidates = {name for name in self.all_accounts | {left}
-                      if normalize_account_name(name) == normalized}
-        return normalize_account_name(right) == normalized and len(candidates) == 1
+        return normalize_account_name(left) == normalize_account_name(right)
 
     def run(self):
         if self.config.get(PER_ACCOUNT_CONFIGURATION, False):
@@ -130,49 +121,21 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         WWOneTimeTask.run(self)
         self.done_set.clear()
         self.all_accounts.clear()
-        self.failed_accounts = set()
-        try:
-            self.run_task_by_class(DailyTask)
-            self.ensure_main(time_out=100)
-            self._switch_to_login()
-        except GameLoginTimeout as error:
-            self._recover_account_login()
-            self._record_login_timeout(self._detect_current_account_from_login(), error)
+
+        self.run_task_by_class(DailyTask)
+        self.ensure_main(time_out=100)
+        self._switch_to_login()
         detected = self._detect_current_account_from_login()
-        if detected not in self.failed_accounts:
-            self._mark_done(detected)
+        self._mark_done(detected)
 
         self.info_set('Completed', self.done_set)
 
-        while True:
-            next_account = None
-            try:
-                next_account = self._select_and_login_account()
-                if not next_account:
-                    break
-                self.info_set('Completed', self.done_set)
-                self.run_task_by_class(DailyTask)
-                self.ensure_main(time_out=100)
-                self._switch_to_login()
-                self._mark_done(next_account)
-            except GameLoginTimeout as error:
-                self._recover_account_login()
-                self._record_login_timeout(next_account or self._login_attempt_account, error)
-
-    def _record_login_timeout(self, account, error):
-        if not account:
-            raise error
-        self.failed_accounts.add(account)
-        self.info_set('Failed', self.failed_accounts.copy())
-        self.log_warning(f'Account login timed out: {account}: {error}')
-
-    def _recover_account_login(self):
-        if self.in_team_and_world():
+        while next_account := self._select_and_login_account():
+            self.info_set('Completed', self.done_set)
+            self.run_task_by_class(DailyTask)
+            self._mark_done(next_account)
+            self.ensure_main(time_out=100)
             self._switch_to_login()
-        else:
-            self.wait_until(lambda: self._login_combo() or self.do_find_account_drop_down(),
-                            time_out=60, settle_time=2, raise_if_not_found=True)
-        self.logged_in = False
 
     def configure_accounts(self):
         # Config button callbacks run on the Qt thread; game work stays in run().
@@ -208,7 +171,7 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
     def _select_account_by_combo(self, combo):
         accounts = combo_items(combo)
         for name in accounts:
-            self.all_accounts.add(name)
+            self.all_accounts.add(normalize_account_name(name))
         self.info_set('All Accounts', self.all_accounts)
         for index, name in enumerate(accounts):
             if self._is_done(name):
@@ -234,9 +197,9 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         accounts = self.ocr(match=account_pattern)
         next_account = None
         # self.screenshot('_click_account_in_list')
-        self.all_accounts.update(account.name for account in accounts)
-        self.info_set('All Accounts', self.all_accounts)
         for account in accounts:
+            self.all_accounts.add(normalize_account_name(account.name))
+            self.info_set('All Accounts', self.all_accounts)
             if next_account is None and not self._is_done(account.name):
                 next_account = account.name
                 self.click(account, after_sleep=2)
@@ -245,7 +208,6 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
 
     def _select_and_login_account(self):
         current_account = None
-        self._login_attempt_account = None
         mouse_reset_task = self.executor.get_task_by_class(MouseResetTask)
         mouse_reset_was_enabled = mouse_reset_task.enabled if mouse_reset_task else False
         if mouse_reset_was_enabled:
@@ -260,7 +222,6 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
             # 找不到原生 ComboBox 时（如其他登录界面）走原有的 OCR + 点击流程
             max_retries = 0 if combo else 5
             for attempt in range(1, max_retries + 1):
-                current_account = None
                 # self.ensure_in_front()
                 # self.update_capture({
                 #     'windows': {
@@ -296,7 +257,6 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                     selected=account, displayed=current_account))
                 if self._same_account(account, current_account):
                     self.log_info(self.tr('Confirmed selected account: {account}').format(account=account))
-                    current_account = account
                     break
                 if attempt < max_retries:
                     self.log_info(self.tr('Account display does not match, retrying ({attempt}/{max_retries})').format(
@@ -306,9 +266,6 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                         'Account selection failed after {max_retries} retries; {account} is still not displayed. Continuing login attempt'
                     ).format(max_retries=max_retries, account=account))
                     raise Exception(self.tr('Failed to switch account'))
-            if not current_account:
-                raise WaitFailedException()
-            self._login_attempt_account = current_account
             self.sleep(4)
             texts = self.ocr()
             login_btn = self.find_boxes(texts, boundary=self.box_of_screen(0.3, 0.3, 0.7, 0.8),

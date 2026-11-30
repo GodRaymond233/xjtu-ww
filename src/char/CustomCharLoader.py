@@ -517,18 +517,13 @@ def load_team_char_class(char_cls, team, strict=False):
         return char_cls
     path = get_custom_team_folder(class_names) / f"{char_cls.__name__}.py"
     manifest = read_team_manifest(class_names)
-    if manifest.get('code_mode') == TEAM_CODE_MODE_BUILTIN:
+    if manifest.get('code_mode') != TEAM_CODE_MODE_IMPORT:
         return char_cls
     if not path.exists():
         if strict and get_custom_team_folder(class_names).is_dir():
             raise RuntimeError(f'Missing team character: {path.name}')
         return char_cls
     try:
-        if manifest.get('code_mode') != TEAM_CODE_MODE_IMPORT:
-            code = path.read_text(encoding='utf-8')
-            if (_code_sha256(code) == manifest.get('builtin_sha256', {}).get(char_cls.__name__)
-                    or code == read_builtin_char_code(char_cls)):
-                return char_cls
         return _load_team_char_class_from_file(char_cls, class_names, path)
     except Exception as e:
         logger.error(f"load team character class failed for {char_cls.__name__}: {e}")
@@ -861,4 +856,7 @@ def _load_class_from_file(char_cls, path, module_name):
     if not isinstance(custom_cls, type) or not issubclass(custom_cls, BaseChar):
         raise RuntimeError(f"{char_cls.__name__} must inherit BaseChar")
 
+    # Upstream uses isinstance for party identity, including standalone workshop rotations.
+    if custom_cls.__module__ == module_name:
+        char_cls.register(custom_cls)
     return custom_cls

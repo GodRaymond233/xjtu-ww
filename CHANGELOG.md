@@ -2,6 +2,11 @@
 
 Release history starts at v3.0.0.
 
+## v1.5.3 (2026-11-30)
+
+- Built-in combat, character rotations, Echo management, multi-account dailies and Weekly Garden settlement now follow ok-ww v3.8.18. This includes the optional Echo box for daily activity and the updated Lily rotation.
+- Workshop rotations apply only to the matching three-character team when enabled. Switching to built-in mode or leaving the team restores the built-in rotations.
+
 ## v1.5.2 (2026-11-30)
 
 - Headless runs now register the tray notifier's window class and AppUserModelID under the XJTU-WW identity, matching the graphical build.

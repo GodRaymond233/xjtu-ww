@@ -201,11 +201,18 @@ class Mortefi(BuiltinMortefi):
 
         apply_team_char_classes(task, task.chars)
 
+        self.assertIs(type(task.chars[0]), Mortefi)
+        save_team_code_as_import(team, {'Mortefi': code})
+        apply_team_char_classes(task, task.chars)
         self.assertEqual(task.chars[0].custom_marker, "matching-team")
+        self.assertIsInstance(task.chars[1], Chixia)
+        partial = task.chars[:2]
+        apply_team_char_classes(task, partial)
+        self.assertEqual([type(char) for char in partial], [Mortefi, Chixia])
 
         other_task = Task()
         other_task.chars = [
-            Mortefi(other_task, 0, char_name=Labels.char_mortefi, confidence=0.99),
+            task.chars[0],
             Chixia(other_task, 1, char_name=Labels.char_chixia, confidence=0.99),
             Baizhi(other_task, 2, char_name=Labels.char_baizhi, confidence=0.99),
         ]
@@ -234,13 +241,13 @@ class Mortefi(BuiltinMortefi):
     evaluation_logging_marker = True
 """
         try:
-            save_team_char_code(team, Mortefi, diagnostic)
+            save_team_code_as_import(team, {'Mortefi': diagnostic})
             apply_team_char_classes(task, task.chars)
             self.assertIsNot(type(task.chars[0]), original_class)
             self.assertTrue(task.chars[0].evaluation_logging_marker)
             self.assertEqual(task.chars[0].last_res, 123.0)
         finally:
-            save_team_char_code(team, Mortefi, baseline)
+            switch_team_code_mode(team, TEAM_CODE_MODE_BUILTIN)
             apply_team_char_classes(task, task.chars)
         self.assertIs(type(task.chars[0]), original_class)
         self.assertFalse(hasattr(task.chars[0], 'evaluation_logging_marker'))
@@ -252,13 +259,13 @@ class Mortefi(BuiltinMortefi):
         from src.char.BaseChar import CharType, Elements
         team = (Mortefi, Chixia, Verina)
         create_custom_team(team)
-        save_team_char_code(team, Mortefi, self._team_code('configured') + '''
+        save_team_code_as_import(team, {'Mortefi': self._team_code('configured') + '''
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.check_f_on_switch = False
         self.ring_index = 3
         self.custom_state = 'fresh'
-''')
+'''})
         task = SimpleNamespace()
         task.chars = self._chars(task, Verina)
         old = task.chars[0]
@@ -338,8 +345,8 @@ class Mortefi(BuiltinMortefi):
         create_custom_team(second_team)
         first_code = self._team_code("first")
         second_code = self._team_code("second")
-        save_team_char_code(first_team, Mortefi, first_code)
-        save_team_char_code(second_team, Mortefi, second_code)
+        save_team_code_as_import(first_team, {'Mortefi': first_code})
+        save_team_code_as_import(second_team, {'Mortefi': second_code})
 
         class Task:
             chars = []

@@ -8,20 +8,20 @@ from src.task.WWOneTimeTask import WWOneTimeTask
 
 
 class TestGardenTask(unittest.TestCase):
-    def test_completion_requires_recognized_score(self):
+    def test_completion_depends_on_target_point_occurrences(self):
         task = GardenTask.__new__(GardenTask)
-        for texts, expected in [([], False), (['挑战结束'], False),
+        for texts, expected in [([], True), (['挑战结束'], True),
                                 (['6000'], False), (['5800/6000'], False),
                                 (['本周积分 6000 / 6000'], True),
                                 (['6000', '／', '6000'], True),
                                 (['累计积分', '6000', '6000'], True),
-                                (['16000'], False)]:
+                                (['60006000'], True), (['16000'], False)]:
             with self.subTest(texts=texts):
                 boxes = [SimpleNamespace(name=text) for text in texts]
                 self.assertEqual(task.is_garden_done(boxes), expected)
 
-    def test_result_screen_restarts_unknown_but_exits_recognized_completion(self):
-        for score, complete in [([], False), (['6000/6000'], True), (['4200/6000'], False)]:
+    def test_result_screen_restarts_only_for_one_target_point_occurrence(self):
+        for score, complete in [([], True), (['6000/6000'], True), (['4200/6000'], False)]:
             with self.subTest(score=score):
                 task = GardenTask.__new__(GardenTask)
                 task.tr = str
