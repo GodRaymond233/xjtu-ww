@@ -66,7 +66,6 @@ class BaseChar(metaclass=ABCMeta):
     """
 
     HEALER_FULL_CON_SWITCH_LOCKOUT = 16.0
-    HEALER_LOCKOUT_BYPASS_PRIORITY = None
     RUNTIME_STATE_FIELDS = (
         'is_current_char', 'has_intro', 'has_sub_dps_intro', 'current_con',
         'last_switch_time', 'last_switch_in_time', 'last_full_con_switch_time',

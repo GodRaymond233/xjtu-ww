@@ -64,6 +64,7 @@ class TestChar(TaskTestCase):
         combat.load_chars = lambda: events.append('load_chars')
         combat.switch_healer = lambda: events.append('switch_healer')
         combat.in_combat = lambda: False
+        combat.find_one = lambda *args, **kwargs: None
         combat.combat_end = lambda: events.append('combat_end')
         combat.wait_in_team_and_world = lambda **kwargs: events.append('wait_in_team')
 
@@ -86,6 +87,7 @@ class TestChar(TaskTestCase):
         combat.load_chars = lambda: events.append('load_chars')
         combat.switch_healer = lambda: events.append('switch_healer')
         combat.in_combat = lambda: False
+        combat.find_one = lambda *args, **kwargs: None
         combat.combat_end = lambda: events.append('combat_end')
         combat.wait_in_team_and_world = lambda **kwargs: events.append('wait_in_team')
 
@@ -2253,43 +2255,20 @@ class TestChar(TaskTestCase):
         self.assertTrue(has_cd)
 
 
-    def test_workshop_explicit_healer_priority_and_fast_perform_share_lockout(self):
-        task = self.task
-        current = BaseChar(task, 0, char_type=CharType.HEALER)
-        for priority in (SwitchPriority.NORMAL, SwitchPriority.HIGH, SwitchPriority.MUST):
-            custom = type('CustomHealer', (BaseChar,), {
-                '__module__': 'xjtu_team_test',
-                'get_switch_priority': lambda self, **kwargs: priority,
-            })
-            healer = custom(task, 1, char_type=CharType.HEALER)
-            healer.last_full_con_switch_time = time.time()
-            task.chars = [current, healer]
-            with self.subTest(priority=priority):
-                expected = current if priority == SwitchPriority.NORMAL else healer
-                self.assertIs(task._choose_switch_target(current, False), expected)
-                self.assertEqual(current.need_fast_perform(), priority == SwitchPriority.MUST)
-                custom.HEALER_LOCKOUT_BYPASS_PRIORITY = None
-                self.assertEqual(task._effective_switch_priority(healer, current, False), SwitchPriority.NO)
+    def test_workshop_healer_must_priority_obeys_full_con_lockout(self):
+        class WorkshopHealer(BaseChar):
+            __module__ = 'xjtu_team_test'
 
-        passthrough = type('PassthroughHealer', (ForcedChar,), {
-            '__module__': 'xjtu_team_test',
-            'get_switch_priority': lambda self, **kwargs: ForcedChar.get_switch_priority(self, **kwargs),
-        })
-        healer = passthrough(task, 1, char_type=CharType.HEALER)
-        healer.last_full_con_switch_time = time.time()
-        self.assertEqual(task._effective_switch_priority(healer, current, False), SwitchPriority.NO)
-
-        class BrokenBase(BaseChar):
             def get_switch_priority(self, **kwargs):
-                raise AttributeError('missing_private_attr')
+                return SwitchPriority.MUST
 
-        broken_custom = type('BrokenCustomHealer', (BrokenBase,), {
-            '__module__': 'xjtu_team_test',
-            'get_switch_priority': lambda self, **kwargs: SwitchPriority.MUST,
-        })
-        broken_healer = broken_custom(task, 1, char_type=CharType.HEALER)
-        broken_healer.last_full_con_switch_time = time.time()
-        self.assertEqual(task._effective_switch_priority(broken_healer, current, False), SwitchPriority.NO)
+        current = BaseChar(self.task, 0, char_type=CharType.MAIN_DPS)
+        healer = WorkshopHealer(self.task, 1, char_type=CharType.HEALER)
+        support = BaseChar(self.task, 2, char_type=CharType.SUB_DPS)
+        self.task.chars = [current, healer, support]
+        self.assertIs(self.task._choose_switch_target(current, True), healer)
+        healer.switch_out(con_full=True)
+        self.assertIs(self.task._choose_switch_target(current, True), support)
 
     def test_complete_custom_source_keeps_teammate_identity_and_factory_reuse(self):
         import tempfile

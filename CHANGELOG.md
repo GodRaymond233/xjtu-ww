@@ -2,6 +2,11 @@
 
 Release history starts at v3.0.0.
 
+## v1.5.5 (2026-12-02)
+
+- Aligned auto-combat healer switching, concerto detection, and post-combat revive confirmation (including Echo farming and dialog skipping) with ok-ww v3.8.19, removing workshop-only overrides.
+- Fixed skill cooldown OCR misattribution when a single detected box spans across E/Q or Q/R slot boundaries, preventing skills from being misread as on cooldown or ready.
+
 ## v1.5.4 (2026-11-30)
 
 - Built-in combat, character rotations, Echo management, multi-account dailies and Weekly Garden settlement now follow ok-ww v3.8.18. This includes the optional Echo box for daily activity and the updated Lily rotation.

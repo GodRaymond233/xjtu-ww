@@ -2,6 +2,11 @@
 
 El historial comienza en v3.0.0.
 
+## v1.5.5 (2026-12-02)
+
+- Se alinearon el cambio de sanador en combate automático, la detección de concierto y la confirmación de resurrección tras el combate (incluyendo farmeo de Ecos y salto de diálogos) con ok-ww v3.8.19, eliminando las anulaciones exclusivas del taller.
+- Se corrigió la asignación errónea del OCR de enfriamiento cuando un recuadro abarca los límites entre E/Q o Q/R, evitando lecturas falsas de habilidades listas o en enfriamiento.
+
 ## v1.5.4 (2026-11-30)
 
 - El combate integrado, las rotaciones, la gestión de Ecos, las tareas diarias de varias cuentas y el cierre del Jardín semanal siguen las reglas de ok-ww v3.8.18. Se incluyen la opción de usar una caja de Ecos para completar la actividad diaria y la rotación actualizada de Lily.

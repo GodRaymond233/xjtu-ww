@@ -1,5 +1,4 @@
 import re
-import math
 import time
 import unicodedata
 
@@ -50,6 +49,11 @@ class BaseCombatTask(CombatCheck):
     owns_switch_healer_config = False
     """基础战斗任务类，封装了游戏"鸣潮"中角色自动化操作的通用逻辑。"""
     CD_OCR_REFERENCE_ASPECT_RATIO = 16 / 9
+    CD_OCR_SLOTS = (
+        ('resonance', 0.82, 0.86),
+        ('echo', 0.86, 0.91),
+        ('liberation', 0.91, 0.97),
+    )
     hot_key_verified = False  # 热键是否已验证
     freeze_durations = []  # 记录冻结/卡肉的持续时间
 
@@ -71,7 +75,6 @@ class BaseCombatTask(CombatCheck):
         self._abyss_timer_value = None
 
         self.char_texts = ['char_1_text', 'char_2_text', 'char_3_text']
-        self.con_full_size = {str(index): 0 for index in range(6)}
         self.add_text_fix({'Ｅ': 'e'})
         self.use_liberation = True
         # 由副本恢复循环维护: 本轮从信标直接进本时, 退本即回到信标并自动回血
@@ -168,14 +171,31 @@ class BaseCombatTask(CombatCheck):
         cd_x = self._cd_ocr_relative_x
         texts = self.ocr(cd_x(0.82), 0.86, cd_x(0.97), 0.93,
                          frame_processor=isolate_white_text_to_black, match=cd_regex)
+        resonance_boundary = self.width_of_screen(cd_x(0.86))
+        liberation_boundary = self.width_of_screen(cd_x(0.91))
+        crossed_slots = set()
         for text in texts:
+            left = text.x
+            right = left + max(0, getattr(text, 'width', 0))
+            if left < resonance_boundary < right or left < liberation_boundary < right:
+                for slot_name, slot_x1, slot_x2 in self.CD_OCR_SLOTS:
+                    if left < self.width_of_screen(cd_x(slot_x2)) and right > self.width_of_screen(cd_x(slot_x1)):
+                        crossed_slots.add(slot_name)
+                continue
             cd = convert_cd(text)
-            if text.x < self.width_of_screen(cd_x(0.86)):
+            if left < resonance_boundary:
                 cds['resonance'] = cd
-            elif text.x > self.width_of_screen(cd_x(0.91)):
+            elif left > liberation_boundary:
                 cds['liberation'] = cd
             else:
                 cds['echo'] = cd
+        for slot_name, slot_x1, slot_x2 in self.CD_OCR_SLOTS:
+            if slot_name not in crossed_slots:
+                continue
+            slot_texts = self.ocr(cd_x(slot_x1), 0.86, cd_x(slot_x2), 0.93,
+                                  frame_processor=isolate_white_text_to_black, match=cd_regex)
+            if slot_texts:
+                cds[slot_name] = convert_cd(slot_texts[0])
         self.scene.cd_refreshed = True
         self.log_debug(f'cd refreshed: {cds} {time.time() - cds["time"]}')
 
@@ -570,6 +590,11 @@ class BaseCombatTask(CombatCheck):
             while self.in_combat():
                 logger.debug(f'combat_once loop {self.chars}')
                 self.get_current_char().perform()
+            revive_popup = 'revive_confirm_hcenter_vcenter'
+            if self.find_one(revive_popup, threshold=0.8) and not self.in_team()[0]:
+                self.next_frame()
+                if self.find_one(revive_popup, threshold=0.8) and not self.in_team()[0]:
+                    self.raise_not_in_combat('combat_once ended with revive popup')
         except CharDeadException as e:
             raise e
         except NotInCombatException as e:
@@ -727,35 +752,6 @@ class BaseCombatTask(CombatCheck):
         else:
             self.support_chain_without_intro = getattr(self, 'support_chain_without_intro', 0) + 1
 
-    def _effective_switch_priority(self, char, current_char, has_intro, target_low_con=False, priority=None):
-        kwargs = dict(current_char=current_char, has_intro=has_intro, target_low_con=target_low_con)
-        if priority is None:
-            priority = char.get_switch_priority(**kwargs)
-        if not char.healer_full_con_switch_locked():
-            return priority
-        mro = type(char).__mro__
-        owner = next(cls for cls in mro if 'get_switch_priority' in cls.__dict__)
-        is_custom = lambda cls: cls.__module__.startswith(('xjtu_team_', 'xjtu_custom_char_'))
-        if is_custom(owner):
-            threshold = SwitchPriority.HIGH
-            for cls in mro:
-                if not is_custom(cls):
-                    break
-                if 'HEALER_LOCKOUT_BYPASS_PRIORITY' in cls.__dict__:
-                    threshold = cls.__dict__['HEALER_LOCKOUT_BYPASS_PRIORITY']
-                    break
-            if threshold is not None and priority >= threshold:
-                builtin = next(cls for cls in mro if not is_custom(cls) and 'get_switch_priority' in cls.__dict__)
-                try:
-                    builtin_priority = builtin.get_switch_priority(char, **kwargs)
-                except Exception as error:
-                    logger.debug(f'builtin switch priority probe failed for {char}: {error!r}')
-                    return SwitchPriority.NO
-                if priority != builtin_priority:
-                    logger.debug(f'healer_lockout_bypassed_by_custom_priority char={char} priority={priority}')
-                    return priority
-        return SwitchPriority.NO
-
     def _choose_switch_target(self, current_char, has_intro, target_low_con=False):
         candidates = [
             char for char in self.chars
@@ -769,10 +765,10 @@ class BaseCombatTask(CombatCheck):
         for char in candidates:
             switch_priority = char.get_switch_priority(current_char=current_char, has_intro=has_intro,
                                                        target_low_con=target_low_con)
-            effective = self._effective_switch_priority(char, current_char, has_intro, target_low_con, switch_priority)
-            if switch_priority > SwitchPriority.NO and effective == SwitchPriority.NO:
-                locked_healers.append(char)
-            switch_priority = effective
+            if char.healer_full_con_switch_locked():
+                if switch_priority > SwitchPriority.NO:
+                    locked_healers.append(char)
+                switch_priority = SwitchPriority.NO
             self._log_switch_candidate(char, switch_priority)
             if switch_priority > SwitchPriority.NO:
                 prioritized_candidates.append((switch_priority, char))
@@ -1240,42 +1236,10 @@ class BaseCombatTask(CombatCheck):
         """
         box = self.get_con_box()
         target_index = self._ensure_ring_index()
-        image = box.crop_frame(self.frame)
-        percent = self.measure_con_arc(image, target_index)
-        if percent == 1 and any(type(c).__module__.startswith('xjtu_team_') for c in self.chars):
-            area, _ = self.count_rings(image, con_colors[target_index],
-                                       1500 / 3840 / 2160 * self.screen_width * self.screen_height)
-            if area > 0:
-                self.con_full_size[str(target_index)] = area
+        percent = self.measure_con_arc(box.crop_frame(self.frame), target_index)
         box.confidence = percent
         self.draw_boxes(f'is_con_full_{self}', box)
         return percent
-
-    def count_rings(self, image, color_range, min_area):
-        """Legacy colour-area API used by workshop soft-full checks."""
-        h, w = image.shape[:2]
-        center = (w // 2, h // 2)
-        ring_mask = np.zeros((h, w), dtype=np.uint8)
-        cv2.circle(ring_mask, center, math.ceil(h * CON_RING_OUTER_RATIO), 255, -1)
-        cv2.circle(ring_mask, center, math.floor(h * CON_RING_INNER_RATIO), 0, -1)
-        image = cv2.bitwise_and(image, image, mask=ring_mask)
-        lower = np.array([color_range[c][0] for c in ('b', 'g', 'r')], dtype=np.uint8)
-        upper = np.array([color_range[c][1] for c in ('b', 'g', 'r')], dtype=np.uint8)
-        raw = cv2.inRange(image, lower, upper)
-        closed = cv2.morphologyEx(raw, cv2.MORPH_CLOSE, np.ones((3, 3), dtype=np.uint8))
-        closed[center[1] - 1:center[1] + 2, center[0] + 1:] = raw[center[1] - 1:center[1] + 2, center[0] + 1:]
-        count, labels, stats, _ = cv2.connectedComponentsWithStats(closed, connectivity=8)
-        components = [index for index in range(1, count) if stats[index, 2] * stats[index, 3] >= min_area]
-        if len(components) != 1:
-            return 0, False
-        index = components[0]
-        contours, _ = cv2.findContours((labels == index).astype(np.uint8) * 255,
-                                       cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        full = False
-        if len(contours) == 1:
-            approx = cv2.approxPolyDP(contours[0], 0.05 * cv2.arcLength(contours[0], True), True)
-            full = len(approx) >= 4 and cv2.isContourConvex(approx)
-        return int(stats[index, cv2.CC_STAT_AREA]), full
 
     def measure_con_arc(self, image, ring_index):
         """Return the fraction (0..1) of the concerto ring covered by its element colour.
