@@ -2454,3 +2454,7 @@ msgid "游戏与okww语言必须为简体/繁体中文,必须16:9分辨率,使�
 msgstr ""
 "게임과 okww 언어는 중국어 간체/번체여야 하며, 16:9 비율의 1600x900 이상 해상도가 필요합니다. 필요한 항목을 체크하면 "
 "체크하지 않은 항목은 자동으로 합성됩니다."
+
+#: src/task/DailyTask.py
+msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
+msgstr "육성 목표는 중국어 간체에서만 지원됩니다. 대신 무음 구역을 파밍합니다."

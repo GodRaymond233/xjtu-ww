@@ -2578,3 +2578,7 @@ msgstr "遊戲與okww語言必須為簡體/繁體中文,必須16:9解析度,使�
 
 msgid "⬆️ 批量强化声骸(游戏与okww语言必须为简体/繁体中文)"
 msgstr "⬆️ 批次強化聲骸（遊戲與okww語言必須為簡體/繁體中文）"
+
+#: src/task/DailyTask.py
+msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
+msgstr "培養目標僅支援簡體中文，改為刷無音區。"

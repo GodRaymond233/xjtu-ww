@@ -2,6 +2,12 @@
 
 Release history starts at v3.0.0.
 
+## v1.5.6 (2026-12-03)
+
+- Prevented automatic Windows capture selection from falling back to `WGC_HDR` when a standard WGC session takes longer to emit its first frame during game startup; extended initial WGC probing to 15 seconds with `BitBlt_RenderFull` fallback, serialized concurrent capture startup checks, and kept `WGC_HDR` manual-only.
+- Suppressed false-positive Auto HDR warning popups when the game display is confirmed running in SDR, while keeping warnings when Windows HDR is active or indeterminate.
+- Synced remaining ok-ww v3.8.19 task fixes: rejected mail-screen false matches for the monthly card prompt, preserved daily activity scores above 100, fell back to Tacet Suppression when Cultivation Target is unavailable outside Simplified Chinese, and opened the account login panel reliably from the game title screen.
+
 ## v1.5.5 (2026-12-02)
 
 - Aligned auto-combat healer switching, concerto detection, and post-combat revive confirmation (including Echo farming and dialog skipping) with ok-ww v3.8.19, removing workshop-only overrides.

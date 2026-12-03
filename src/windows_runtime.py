@@ -1,15 +1,117 @@
-"""Windows startup and shell links."""
+"""Windows startup, capture selection and shell links."""
 
 import ctypes
 import logging
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 RUNAS_USER = 0x2000
 FORCE_NO_LINKTRACK = 0x40000
+WGC_STARTUP_FRAME_TIMEOUT = 15.0
+_framework_select_capture = None
+
+
+def select_windows_capture(config, capture_method, hwnd, exit_event=None, selected_method=None):
+    from ok.device.capture_methods import update
+
+    methods = config.get('capture_method', [])
+    if selected_method != 'WGC_HDR':
+        methods = [method for method in methods if method != 'WGC_HDR']
+    if methods and selected_method not in methods:
+        selected_method = methods[0]
+    if selected_method == 'WGC' and hwnd.exists and update.windows_graphics_available():
+        # HDR subclasses WGC but uses a different frame pool and colour conversion.
+        if isinstance(capture_method, update.WindowsGraphicsCaptureHDRMethod):
+            capture_method.close()
+            capture_method = None
+        try:
+            capture_method = update.get_capture(capture_method, update.WindowsGraphicsCaptureMethod, hwnd, exit_event)
+            started = capture_method.start_or_stop()
+            target = capture_method.capture_target_signature
+            if started and capture_method.connected():
+                # A successful session need not emit another frame while static.
+                validated = getattr(capture_method, '_xjtu_validated_session', None)
+                if validated is not None and validated[0] is capture_method.frame_pool and validated[1] == target:
+                    return capture_method
+                if update._capture_can_produce_frame(capture_method, WGC_STARTUP_FRAME_TIMEOUT):
+                    capture_method._xjtu_validated_session = (capture_method.frame_pool, target)
+                    logger.info('use WGC capture')
+                    return capture_method
+        except update.CaptureBusyException:
+            # A task's frame request can overlap selection, even with manager
+            # selection serialized. Contention is not a failed capture.
+            logger.debug('WGC validation deferred because capture is busy')
+            return capture_method
+        capture_method.close()
+        capture_method = None
+    if selected_method == 'WGC':
+        methods = [method for method in methods if method != 'WGC']
+    select = _framework_select_capture or update.update_capture_method
+    capture_method = select({**config, 'capture_method': methods}, capture_method, hwnd, exit_event, selected_method)
+    if selected_method == 'WGC_HDR' and isinstance(capture_method, update.WindowsGraphicsCaptureHDRMethod):
+        from ok.util.gpu_driver_settings import is_windows_hdr_enabled
+
+        if is_windows_hdr_enabled(getattr(hwnd, 'hwnd', None)) is None:
+            logger.warning('WGC_HDR was explicitly selected, but Windows HDR is not confirmed active on the game '
+                           'display. For an SDR game, select WGC to preserve recognition colours.')
+    return capture_method
+
+
+def install_capture_fixes():
+    import ok.device.DeviceManager as device_manager
+    import ok.device.capture as capture
+    from ok.core import start_controller
+    from ok.device import capture_methods
+    from ok.device.capture_methods import update
+    from src.identity import _BoundWrapper
+
+    global _framework_select_capture
+    if _framework_select_capture is not None:
+        return
+    _framework_select_capture = update.update_capture_method
+    original_check_auto_hdr = start_controller.StartController.check_auto_hdr
+
+    def serialize_capture(method):
+        def locked(manager, *args, **kwargs):
+            # Include ensure_hwnd() in do_start(): it temporarily resets hwnd
+            # to zero, which must not race another thread's first-frame probe.
+            lock = manager.__dict__.setdefault('_xjtu_capture_lock', threading.RLock())
+            with lock:
+                return method(manager, *args, **kwargs)
+        return _BoundWrapper(locked)
+
+    def check_auto_hdr(controller):
+        if (controller.config.get('windows') or {}).get('check_auto_hdr', False):
+            try:
+                from ok.util import gpu_driver_settings as gpu
+
+                manager = start_controller.og.device_manager
+                device = manager.get_preferred_device()
+                if device and device.get('device') == 'windows':
+                    window = getattr(manager, 'hwnd_window', None)
+                    enabled, detail = gpu._windows_hdr_enabled_state(getattr(window, 'hwnd', None))
+                    # Missing display information is not evidence of SDR; retain
+                    # the framework warning when the display query is inconclusive.
+                    if not enabled and 'enabled=False' in detail:
+                        path = getattr(window, 'exe_full_path', None) or device.get('full_path')
+                        configured = gpu.is_auto_hdr_enabled(path)
+                        logger.info('Auto HDR configured: %s; inactive on SDR game display (%s)', configured, detail)
+                        return
+            except Exception:
+                logger.debug('Could not determine game display HDR state', exc_info=True)
+        return original_check_auto_hdr(controller)
+
+    # Module exports are plain callables. Class attributes need descriptors
+    # because release builds use Cython binding=False.
+    for module in (update, capture_methods, capture, device_manager):
+        module.update_capture_method = select_windows_capture
+    for name in ('do_start', 'use_windows_capture'):
+        setattr(device_manager.DeviceManager, name, serialize_capture(getattr(device_manager.DeviceManager, name)))
+    start_controller.StartController.check_auto_hdr = _BoundWrapper(check_auto_hdr)
 
 
 def ensure_admin():

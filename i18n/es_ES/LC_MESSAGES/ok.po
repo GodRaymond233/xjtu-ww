@@ -2468,3 +2468,7 @@ msgstr ""
 "El juego y okww deben estar en chino simplificado/tradicional; se requiere "
 "una resolución 16:9 de al menos 1600x900. Marca lo que quieras conservar; lo"
 " no marcado se fusionará automáticamente."
+
+#: src/task/DailyTask.py
+msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
+msgstr "El Objetivo de mejora requiere chino simplificado; se usará Supresión Tácita en su lugar."

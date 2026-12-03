@@ -2,6 +2,12 @@
 
 El historial comienza en v3.0.0.
 
+## v1.5.6 (2026-12-03)
+
+- Se evitó que la selección automática de captura en Windows cambie a `WGC_HDR` cuando una sesión WGC estándar tarda más en emitir su primer fotograma al iniciar el juego; el sondeo inicial de WGC se amplió a 15 segundos con respaldo a `BitBlt_RenderFull`, se serializó la selección concurrente reutilizando sesiones validadas y `WGC_HDR` quedó solo para selección manual.
+- Se suprimieron las alertas falsas de Auto HDR cuando se confirma que la pantalla del juego funciona en SDR, manteniendo el aviso cuando Windows HDR está activo o es indeterminado.
+- Se sincronizaron las correcciones restantes de tareas de ok-ww v3.8.19: mayor umbral para evitar falsos positivos de la tarjeta mensual en la pantalla de correo, conservación de puntuaciones de actividad diaria superiores a 100, respaldo a Supresión Tácita cuando el Objetivo de mejora no está disponible fuera de chino simplificado y apertura fiable del panel de cuentas desde la pantalla de título.
+
 ## v1.5.5 (2026-12-02)
 
 - Se alinearon el cambio de sanador en combate automático, la detección de concierto y la confirmación de resurrección tras el combate (incluyendo farmeo de Ecos y salto de diálogos) con ok-ww v3.8.19, eliminando las anulaciones exclusivas del taller.

@@ -11,6 +11,11 @@ from src.telemetry import TELEMETRY_OPTION
 from src.task.process_feature import process_feature
 from src.task.task_icons import task_icon
 
+if os.name == 'nt':
+    from src.windows_runtime import install_capture_fixes
+
+    install_capture_fixes()
+
 # The framework enables its update card when this launcher API is callable.
 pyappify.get_version_list = None
 
@@ -232,7 +237,7 @@ config = {
         'exe': 'Client-Win64-Shipping.exe',
         'hwnd_class': 'UnrealWindow',
         'interaction': ['PostMessage', 'Pynput'],
-        'capture_method': ['WGC', 'WGC_HDR','BitBlt_RenderFull'],  # Windows版本支持的话, 优先使用WGC, 否则使用BitBlt_Full
+        'capture_method': ['WGC', 'WGC_HDR', 'BitBlt_RenderFull'],
         'check_hdr': False,
         'force_no_hdr': False,
         'check_auto_hdr': True,
