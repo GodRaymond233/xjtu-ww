@@ -3,11 +3,13 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.task.DailyTask import DailyTask
+from src.task.account.DailyProgress import ADVANCED, RETRY
 
 
 class TestDailyActivity(unittest.TestCase):
     def setUp(self):
         self.task = object.__new__(DailyTask)
+        self.task.config = {}
         self.task.tr = str
         self.task.log_info = Mock()
         self.task.openF2Book = Mock()
@@ -29,3 +31,16 @@ class TestDailyActivity(unittest.TestCase):
             with self.subTest(values=values):
                 self.task.ocr = Mock(return_value=[SimpleNamespace(name=value) for value in values])
                 self.assertIsNone(self.task._read_daily_points())
+
+    def test_waveplate_allocation_and_retry_require_matching_progress(self):
+        self.task.next_frame = Mock()
+        for mode in (ADVANCED, RETRY):
+            self.task.config = {mode: True}
+            for second, verified in (('40/180', True), ('60/180', False), ('', False)):
+                self.task.ocr = Mock(side_effect=[
+                    [SimpleNamespace(name='40/180')],
+                    [SimpleNamespace(name=second)] if second else [],
+                    [SimpleNamespace(name='10')],
+                ])
+                self.assertEqual(self.task.open_daily(), (40, False))
+                self.assertEqual(self.task._daily_stamina_known, verified)

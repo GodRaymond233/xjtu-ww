@@ -58,7 +58,8 @@ from src.char.Youhu import Youhu
 from src.char.Yuanwu import Yuanwu
 from src.char.Zani import Zani
 from src.char.Zhezhi import Zhezhi
-from src.char.CustomCharLoader import get_team_code_mode, load_team_char_class, normalize_team, team_code_lock, TEAM_CODE_MODE_IMPORT
+from src.char.CustomCharLoader import (get_team_code_mode, get_team_key, load_team_char_class, normalize_team,
+                                      team_code_lock, TEAM_CODE_MODE_IMPORT, TEAM_CODE_OVERRIDE_BUILTIN)
 
 _char_dict_raw = {
     Labels.char_aalto: {'cls': Aalto, 'char_type': CharType.SUB_DPS,
@@ -255,17 +256,49 @@ def apply_team_char_classes(task, chars):
         return members
 
     with team_code_lock:
+        task.rotation_status = "builtin"
+        task.rotation_id = None
+        task.rotation_title = ""
         if len(set(builtins)) == 3 and len(chars) == 3 and all(builtins) and not any(
                 getattr(char, '_workshop_portrait_missing', False) for char in chars):
             team = normalize_team(builtins)
-            if get_team_code_mode(team) == TEAM_CODE_MODE_IMPORT:
+            overrides = getattr(task, 'team_code_overrides', None) or {}
+            if overrides and get_team_key(team) not in overrides:
+                task.rotation_status = "unconfirmed"
+                raise ValueError(task.tr("Recognized team does not match the endgame plan"))
+            orders = getattr(task, 'endgame_orders', ())
+            if overrides and isinstance(orders, tuple) and orders and tuple(cls.__name__ for cls in builtins) not in orders:
+                task.rotation_status = "unconfirmed"
+                raise ValueError(task.tr('The recognized slot order differs from the endgame plan.'))
+            selected = overrides.get(get_team_key(team))
+            try:
+                use_import = bool(selected) or get_team_code_mode(team) == TEAM_CODE_MODE_IMPORT
+            except OSError as error:
+                from ok import Logger
+                Logger.get_logger(__name__).warning(f'Workshop configuration unavailable for {team}: {error}')
+                task.rotation_status = "fallback"
+                use_import = False
+            if selected != TEAM_CODE_OVERRIDE_BUILTIN and use_import:
                 try:
-                    chars[:] = build([load_team_char_class(cls, team, strict=True) for cls in builtins])
+                    from src.char.TeamVariants import rotation_info
+                    task.rotation_id, task.rotation_title = rotation_info(team, selected)
+                    chars[:] = build([load_team_char_class(cls, team, strict=True, folder=selected)
+                                      for cls in builtins])
+                    task.rotation_status = "import"
                     return chars
                 except Exception as error:
+                    task.rotation_status = "fallback"
+                    task.rotation_id = None
+                    task.rotation_title = ""
                     from ok import Logger
                     Logger.get_logger(__name__).error(f'Could not load workshop team {team}: {error}')
-        if any(type(char).__module__.startswith('xjtu_team_') for char in chars):
+                    if selected:
+                        raise
+        else:
+            task.rotation_status = "unconfirmed"
+            if getattr(task, 'team_code_overrides', None):
+                raise ValueError(task.tr("Could not verify the endgame team"))
+        if any(char is not None and type(char).__module__.startswith('xjtu_team_') for char in chars):
             chars[:] = build(builtins)
     return chars
 

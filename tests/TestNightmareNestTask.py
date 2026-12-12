@@ -3,6 +3,7 @@ import re
 
 from src.task.BaseCombatTask import CharRevivedException
 from src.task.NightmareNestTask import NestTarget, NightmareNestTask
+from src.task.NestSelection import NESTS, read_rows
 
 
 class FakeBox:
@@ -16,6 +17,38 @@ class FakeBox:
 
 
 class TestNightmareNestTask(unittest.TestCase):
+
+    def test_selected_nest_needs_a_stable_button_and_its_own_progress(self):
+        task = NightmareNestTask.__new__(NightmareNestTask)
+        task.tr = str
+        task.config = {NESTS: ['Honami City'], 'Which to Farm': ['Tacet Discord Nest']}
+        task._unreachable_nests = set()
+        task.info_set = lambda *args: None
+        task._init_queue()
+        self.assertEqual(['go_nightmare', 'go_nightmare_scroll'], [f.__name__ for f in task.queues])
+        frame = [FakeBox('穂波市梦魇聚落', y=200), FakeBox('三王峰梦魇聚落', y=305),
+                 FakeBox('0/36', y=316), FakeBox('直接挑战', x=1780, y=322)]
+        self.assertNotIn('Honami City', read_rows(frame, 2000, 1000))
+        button = FakeBox('直接挑战', x=1780, y=239)
+        frame.extend([button, FakeBox('已击败残象：0/36', y=263)])
+        task.ocr = lambda *args, **kwargs: frame
+        task.next_frame = lambda: None
+        from unittest.mock import patch, PropertyMock
+        with patch.object(NightmareNestTask, 'height', new_callable=PropertyMock, return_value=1000), \
+                patch.object(NightmareNestTask, 'width', new_callable=PropertyMock, return_value=2000):
+            self.assertIs(button, task.find_nest().box)
+            task.next_frame = lambda: frame.__setitem__(4, FakeBox('直接挑战', x=1780, y=259))
+            self.assertIsNone(task.find_nest())
+            frame[-1].name = '36/36'
+            self.assertIsNone(task.find_nest())
+            self.assertFalse(task._pending_nests)
+
+    def test_ambiguous_nest_progress_or_duplicate_title_is_never_clicked(self):
+        frame = [FakeBox('Simulacrum Nexus Tacet Discord Nest', y=220),
+                 FakeBox('0/48', y=290), FakeBox('Go', x=1770, y=256)]
+        self.assertIn('Simulacrum Nexus', read_rows(frame, 2000, 1000))
+        for extra in (frame[0], frame[1], frame[2]):
+            self.assertEqual({}, read_rows(frame + [extra], 2000, 1000))
 
     def test_nest_is_checked_before_nightmare_changes_book_scroll(self):
         task = NightmareNestTask.__new__(NightmareNestTask)
@@ -107,6 +140,11 @@ class TestNightmareNestTask(unittest.TestCase):
         self.assertIn('team_close', probes[0])
         self.assertIn('team_start_challenge', probes[0])
         self.assertEqual([True], challenge_clicks)
+        self.assertFalse(task._capture_success)
+        task._capture_mode = True
+        task.wait_until = lambda *args, **kwargs: False
+        task.combat_nest(FakeBox('nest'))
+        self.assertFalse(task._capture_success)
 
     def test_capture_mode_does_not_check_combat_after_pickup(self):
         task = NightmareNestTask.__new__(NightmareNestTask)
@@ -225,6 +263,27 @@ class TestNightmareNestTask(unittest.TestCase):
         shifted = task._make_nest_cache_key(FakeBox('0/36', y=202), '36')
 
         self.assertEqual(first, shifted)
+
+    def test_category_scan_requires_readable_complete_progress_and_bounds_repeated_visits(self):
+        task = NightmareNestTask.__new__(NightmareNestTask)
+        task.tr = str
+        task.count_re = re.compile(r"(\d{1,2})/(\d{1,2})")
+        task.config = {'Which to Farm': ['Nightmare Purification']}
+        task._unreachable_nests = set()
+        task.log_info = task.openF2Book = task.open_boss_book = task.click = lambda *args, **kwargs: None
+        task.height_of_screen = task.width_of_screen = lambda value: 1000 * value
+        for value, verified in (('', False), ('7/36', False), ('36/36', True)):
+            task._init_queue()
+            task.ocr = lambda *args, **kwargs: [FakeBox(value)] if value else []
+            self.assertIsNone(task.get_nest_to_go())
+            self.assertEqual(verified, task._categories_verified)
+        task._init_queue()
+        task.queues = task.queues[:1]
+        task.ocr = lambda *args, **kwargs: [FakeBox('0/36', y=200)]
+        for _ in range(task.max_nest_deaths):
+            self.assertIsInstance(task.get_nest_to_go(), NestTarget)
+        self.assertIsNone(task.get_nest_to_go())
+        self.assertTrue(task._unreachable_nests)
 
 
 if __name__ == '__main__':

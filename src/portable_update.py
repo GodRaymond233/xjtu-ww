@@ -88,6 +88,19 @@ class Release:
     version: str
     sha256: str = ''
     size: int = 0
+    summary: str = ''
+    summary_zh: str = ''
+
+    @property
+    def notes_url(self):
+        _version_parts(self.version)
+        return f'{RELEASES}/tag/{self.version}'
+
+
+def _summary(value):
+    if not isinstance(value, str) or '<' in value or '>' in value:
+        return ''
+    return ' '.join(value.split())[:180]
 
 
 def _version_parts(version):
@@ -143,7 +156,7 @@ def find_update(current):
         if (type(size) is not int or size <= 0 or not re.fullmatch(r'[0-9a-f]{64}', sha256)):
             raise ValueError('Invalid CNB release manifest.')
         if _version_parts(version) > _version_parts(current):
-            return Release(version, sha256, size)
+            return Release(version, sha256, size, _summary(manifest.get('summary')), _summary(manifest.get('summary_zh')))
         mirror_checked = True
     except (OSError, HTTPException, KeyError, TypeError, ValueError):
         mirror_checked = False

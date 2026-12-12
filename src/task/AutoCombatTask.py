@@ -3,13 +3,15 @@ import time
 from ok import TriggerTask, Logger, TaskDisabledException
 from src.char.CharFactory import char_names
 from src.scene.WWScene import WWScene
-from src.task.BaseCombatTask import BaseCombatTask, NotInCombatException, CharDeadException
+from src.task.BaseCombatTask import BaseCombatTask, NotInCombatException, CharDeadException, TeamChangedException
+from src.combat.Review import reviews
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
 
 
 class AutoCombatTask(BaseCombatTask, TriggerTask):
+    auto_refresh_team = True
     owns_switch_healer_config = True
     _reset_combat_on_run = False
 
@@ -23,12 +25,14 @@ class AutoCombatTask(BaseCombatTask, TriggerTask):
         self.last_is_click = False
         self.default_config.update({
             'Auto Target': True,
+            'Manual challenge start': False,
             'Use Liberation': True,
             'Check Levitator': True,
             'Switch to Healer before and after Combat': True,
         })
         self.config_description = {
             'Auto Target': 'Turn off to enable auto combat only when manually target enemy using middle click',
+            'Manual challenge start': 'Wait for the challenge marker and interaction prompt to disappear together.',
             'Use Liberation': 'Do not use Liberation in Open World to Save Time',
             'Check Levitator': 'Toggle the levitator and verify if the character is floating',
             'Switch to Healer before and after Combat': 'Better Chance to Keep Character Alive',
@@ -43,9 +47,7 @@ class AutoCombatTask(BaseCombatTask, TriggerTask):
 
     def reset_auto_combat(self, reason):
         self._reset_combat_on_run = False
-        self.reset_to_false(reason)
-        self.chars = [None, None, None]
-        self.freeze_durations = []
+        self.reset_combat_state(reason)
 
     def warm_up_char_features(self):
         if self.char_features_warmed_up:
@@ -65,7 +67,11 @@ class AutoCombatTask(BaseCombatTask, TriggerTask):
         try:
             return self.run_auto_combat()
         except TaskDisabledException:
+            reviews.finish(self, 'cancelled')
             self.reset_auto_combat('auto combat disabled')
+            raise
+        except BaseException:
+            reviews.finish(self, 'interrupted')
             raise
 
     def run_auto_combat(self):
@@ -79,13 +85,19 @@ class AutoCombatTask(BaseCombatTask, TriggerTask):
             self.use_liberation = True
         combat_start = time.time()
         switched_to_healer = False
+        if self.config.get('Manual challenge start') is True and not self._in_combat:
+            self.check_abyss_start(bool(self.find_one('pick_up_f_hcenter_vcenter', box=self.f_search_box, threshold=.8)))
         while self.in_combat():
             ret = True
             try:
                 if not switched_to_healer:
+                    reviews.begin(self)
                     self.switch_healer()
                     switched_to_healer = True
-                self.get_current_char().perform()
+                self.perform_current(self.get_current_char())
+            except TeamChangedException:
+                switched_to_healer = False
+                continue
             except CharDeadException:
                 self.log_error(self.tr('Characters dead'), notify=True)
                 break

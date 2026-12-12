@@ -191,6 +191,7 @@ class TestDailyMergeEchoTask(unittest.TestCase):
         daily_task.support_tasks = ["Tacet Suppression", "Forgery Challenge", "Simulation Challenge"]
         daily_task.config = {ADDITIONAL_TASKS: [AUTO_FARM_NIGHTMARE_NEST]}
         daily_task.open_daily = Mock(return_value=(0, False))
+        daily_task.leave_realm_after_login = Mock()
         daily_task.ensure_main = Mock()
         daily_task.sleep = Mock()
         daily_task.claim_mail = Mock()

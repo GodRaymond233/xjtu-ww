@@ -1,7 +1,8 @@
 import shutil
 import threading
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer, QUrl, Signal, Qt
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QWidget
 
 from ok import Logger, og
@@ -46,11 +47,15 @@ class PortableUpdate(QObject):
         panel = QWidget(about)
         layout = QHBoxLayout(panel)
         self.label = Label('', 'body', panel, word_wrap=True)
+        self.label.setTextFormat(Qt.PlainText)
+        self.notes_button = Button(self._text('View changes', '查看变更'), parent=panel)
+        self.notes_button.clicked.connect(self._view_changes)
         self.check_button = Button(self._text('Check for updates', '检查更新'), 'refresh', parent=panel)
         self.update_button = Button(self._text('Download and install', '下载并安装'), 'download', 'primary', parent=panel)
         self.check_button.clicked.connect(lambda: self.check())
         self.update_button.clicked.connect(self._update_clicked)
         layout.addWidget(self.label, 1)
+        layout.addWidget(self.notes_button)
         layout.addWidget(self.check_button)
         layout.addWidget(self.update_button)
         section = AboutSection(self._text('App update', '软件更新'), panel)
@@ -72,6 +77,7 @@ class PortableUpdate(QObject):
         self.label.setText(self._text(*self.status))
         self.check_button.setEnabled(not self.busy and self.staging is None)
         self.update_button.setVisible(bool(self.latest))
+        self.notes_button.setVisible(bool(self.latest))
         self.update_button.setEnabled(not self.busy)
         self.update_button.setText(self._text('Install update', '安装更新') if self.staging
                                    else self._text('Download and install', '下载并安装'))
@@ -112,12 +118,18 @@ class PortableUpdate(QObject):
             self._set_status('You have the latest version.', '已是最新版本。')
             return
         version = release.version
-        self._set_status(f'Version {version} is available.', f'发现新版 {version}。')
+        self._set_status(f'Version {version} is available. {release.summary}'.strip(),
+                         f'发现新版 {version}。{release.summary_zh or release.summary}')
         if automatic:
             show_toast(self.window, self._text(*self.status), title=self._text('XJTU-WW update', 'XJTU-WW 更新'),
                        tone='accent', duration=0,
                        actions=[(self._text('Download and install', '下载并安装'), self._update_clicked, 'primary'),
+                                (self._text('View changes', '查看变更'), self._view_changes),
                                 (self._text('Later', '稍后'), None)])
+
+    def _view_changes(self):
+        if self.latest:
+            QDesktopServices.openUrl(QUrl(self.latest.notes_url))
 
     def _update_clicked(self):
         if self.busy or not self.latest:
@@ -132,6 +144,9 @@ class PortableUpdate(QObject):
             'The updated app will reopen automatically.',
             f'下载并安装 {version}？更新准备好后，XJTU-WW 将自动退出，并在安装完成后重新打开。',
         )
+        summary = self._text(release.summary, release.summary_zh or release.summary)
+        if summary:
+            question = summary + '\n\n' + question
         yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
         if QMessageBox.question(self.window, 'XJTU-WW', question, yes | no, no) != yes:
             return

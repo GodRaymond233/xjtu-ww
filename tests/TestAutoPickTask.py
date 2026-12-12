@@ -84,6 +84,19 @@ class TestAutoPickTask(unittest.TestCase):
         self.assertIs(task.run(), True)
         self.assertEqual(task.send_key.call_args_list, [call('f')] * 3)
 
+    def test_manual_challenge_leaves_the_marker_to_the_player(self):
+        frame = self.source_frame()
+        frame[449:480, 1076:1106] = 0
+        task = make_task(frame)
+        combat = task.get_task_by_class.return_value
+        combat.config = {'Manual challenge start': True}
+        task.scene.abyss_start_seen_at = 1
+        self.assertFalse(task.run())
+        task.send_key.assert_not_called()
+        task.scene.abyss_start_seen_at = None
+        self.assertTrue(task.run())
+        self.assertEqual(task.send_key.call_args_list, [call('f')] * 3)
+
     def test_icon_on_another_row_does_not_block_selected_pickup(self):
         for dy in (-60, 60):
             with self.subTest(offset=dy):

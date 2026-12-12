@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 from pathlib import Path
 
 WARNING_TEXT = "**使用本工具存在封号风险。如果你不清楚自己在做什么，请不要使用。**"
@@ -55,6 +56,18 @@ def read_changelog_section(path: Path, tag: str) -> str | None:
     if not path.is_file():
         return None
     return extract_changelog_section(path.read_text(encoding="utf-8"), tag)
+
+
+def update_summaries(tag: str, root: Path) -> dict[str, str]:
+    summaries = {}
+    for lang, filename in (("summary", "CHANGELOG.md"), ("summary_zh", "CHANGELOG.zh-CN.md")):
+        section = read_changelog_section(root / filename, tag) or ""
+        first = next((s[2:].strip() for s in section.splitlines() if s.startswith(("- ", "* ")) and s[2:].strip()), "")
+        first = re.sub(r"\[([^]]+)]\([^)]+\)", r"\1", first).replace("`", "").replace("**", "")
+        if first:
+            headline = re.split("[;；]", first, maxsplit=1)[0].strip()
+            summaries[lang] = headline if len(headline) <= 180 else headline[:177].rstrip() + "…"
+    return summaries
 
 
 def build_release_notes(

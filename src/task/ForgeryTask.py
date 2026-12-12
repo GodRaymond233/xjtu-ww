@@ -45,7 +45,7 @@ class ForgeryTask(DomainTask):
         def teleport_once():
             self.teleport_into_domain(serial, daily)
 
-        self.farm_domain_with_recovery_loop(must_use, teleport_once)
+        return self.farm_domain_with_recovery_loop(must_use, teleport_once)
 
     def purification_material(self):
         self.send_key("esc")
@@ -64,7 +64,7 @@ class ForgeryTask(DomainTask):
     def teleport_into_domain(self, serial_number, daily=False):
         self.open_boss_book('ningsu')
         self.info_set('Teleport to Forgery Challenge', serial_number - 1)
-        if serial_number > self.total_number:
+        if not 1 <= serial_number <= self.total_number:
             raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=self.total_number))
         self.click_on_book_target(serial_number, self.total_number, self.structure)
         self.click(0.891, 0.910, after_sleep=1)

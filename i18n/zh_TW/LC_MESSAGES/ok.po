@@ -2582,3 +2582,518 @@ msgstr "⬆️ 批次強化聲骸（遊戲與okww語言必須為簡體/繁體中
 #: src/task/DailyTask.py
 msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
 msgstr "培養目標僅支援簡體中文，改為刷無音區。"
+
+msgid "Any slot"
+msgstr "不限號位"
+
+msgid "Any weapon"
+msgstr "不限武器"
+
+msgid "Energy Regen"
+msgstr "共鳴效率"
+
+msgid "Signature"
+msgstr "專武"
+
+msgid "Unspecified"
+msgstr "未標註"
+
+msgid "Tower"
+msgstr "深塔"
+
+msgid "Matrix"
+msgstr "矩陣"
+
+msgid "Wastes"
+msgstr "海墟"
+
+msgid "4C farming"
+msgstr "刷 4C"
+
+msgid "General"
+msgstr "通用"
+
+msgid "Spectro"
+msgstr "衍射"
+
+msgid "Aero"
+msgstr "氣動"
+
+msgid "Havoc"
+msgstr "湮滅"
+
+msgid "Electro"
+msgstr "導電"
+
+msgid "All scenes"
+msgstr "全部場景"
+
+msgid "Apply rotation"
+msgstr "應用此軸"
+
+msgid "Author sample · not minimum requirements"
+msgstr "作者設定示例 · 僅供參考"
+
+msgid "Author sample · select scenes to include it"
+msgstr "作者設定示例 · 勾選適用場景後隨隊伍匯出"
+
+msgid "Bundled"
+msgstr "隨包"
+
+msgid "Cached"
+msgstr "已快取"
+
+msgid "Locally edited"
+msgstr "本地已編輯"
+
+msgid "Selected"
+msgstr "已選用"
+
+msgid "Update available"
+msgstr "有更新"
+
+msgid "Delete rotation"
+msgstr "刪除此軸"
+
+msgid "Each slot must be unique."
+msgstr "每個角色的號位必須不同。"
+
+msgid "Refresh failed. Your previous catalog is still available."
+msgstr "刷新失敗，仍可使用上一次的工坊目錄。"
+
+msgid "Refresh online"
+msgstr "在線刷新"
+
+msgid "Saved · pending reload"
+msgstr "已保存 · 運行結束後生效"
+
+msgid "Scene"
+msgstr "適用場景"
+
+msgid "Slot order differs from the last detected team"
+msgstr "號位與上次識別的隊伍不同"
+
+msgid "Status"
+msgstr "狀態"
+
+msgid ""
+"The current rotation will be kept. Import scripts only from trusted authors."
+msgstr "當前軸會自動存檔。請只匯入可信作者的腳本。"
+
+msgid "Workshop verified and updated."
+msgstr "工坊已校驗並更新。"
+
+msgid "Slot"
+msgstr "號位"
+
+msgid "Chain"
+msgstr "共鳴鏈"
+
+msgid "Weapon"
+msgstr "武器"
+
+msgid "Rank"
+msgstr "諧振階"
+
+msgid "View changes"
+msgstr "查看變更"
+
+msgid "Combat review"
+msgstr "戰鬥覆盤"
+
+msgid "Add the displayed image to the ZIP"
+msgstr "在 ZIP 中附上預覽圖"
+
+msgid "Clear history"
+msgstr "清空記錄"
+
+msgid "Compare fights"
+msgstr "對比戰鬥"
+
+msgid "Compare with…"
+msgstr "選擇對比場次…"
+
+msgid "Event preview"
+msgstr "本局事件預覽"
+
+msgid "Export selected fight"
+msgstr "匯出所選戰鬥"
+
+msgid "First difference"
+msgstr "首處分歧"
+
+msgid "Include timer and skills preview"
+msgstr "保留計時和技能欄截圖"
+
+msgid "Intro"
+msgstr "變奏"
+
+msgid ""
+"Keeps the last 20 fights in memory. No automatic uploads. Times include "
+"animations and pauses."
+msgstr "僅在記憶體中保留最近 20 局，不會自動上傳。時長包含演出和暫停。"
+
+msgid "Live combat"
+msgstr "當前戰鬥"
+
+msgid "Longest input gap {gap}s · retargets {count}"
+msgstr "最長操作間隔 {gap} 秒 · 重新鎖敵 {count} 次"
+
+msgid "No action difference or switch delay of 0.25 s or more"
+msgstr "動作順序一致，切人耗時差均小於 0.25 秒"
+
+msgid "No recorded fights"
+msgstr "暫無戰鬥記錄"
+
+msgid "Record combat events this session"
+msgstr "本次運行記錄戰鬥事件"
+
+msgid "Saved"
+msgstr "已保存"
+
+msgid "Switches {done}/{requested} · slowest {delay}"
+msgstr "切人成功 {done}/{requested} · 最慢 {delay}"
+
+msgid "Team not confirmed"
+msgstr "隊伍未確認"
+
+msgid ""
+"The ZIP contains the selected events and metrics. Names of accounts, paths, "
+"scripts and other fights are excluded."
+msgstr "ZIP 只含所選戰鬥的事件和統計，以及你勾選的預覽圖。不會附帶帳號名、路徑、腳本或其他場次。"
+
+msgid "The event list was truncated."
+msgstr "事件過多，列表已截斷。"
+
+msgid "Waiting for combat"
+msgstr "等待進入戰鬥"
+
+msgid "On field"
+msgstr "在場角色"
+
+msgid "Switch confirmed"
+msgstr "切人成功"
+
+msgid "Switch requested"
+msgstr "請求切人"
+
+msgid "Switch decision"
+msgstr "切人原因"
+
+msgid "Resonance"
+msgstr "共鳴技能"
+
+msgid "Liberation"
+msgstr "共鳴解放"
+
+msgid "Attack"
+msgstr "普攻"
+
+msgid "Hold"
+msgstr "長按"
+
+msgid "Concerto"
+msgstr "協奏能量"
+
+msgid "Cooldowns"
+msgstr "技能冷卻"
+
+msgid "Rotation timeout"
+msgstr "單次上場超時"
+
+msgid "Retarget"
+msgstr "重新鎖敵"
+
+msgid "End"
+msgstr "戰鬥結束"
+
+msgid "Built in"
+msgstr "內建程式碼"
+
+msgid "Imported"
+msgstr "匯入程式碼"
+
+msgid "Loading failed · using built-in code"
+msgstr "載入失敗 · 已回退到內建程式碼"
+
+msgid "Ended"
+msgstr "已結束"
+
+msgid "Interrupted"
+msgstr "已中斷"
+
+msgid "Team changed"
+msgstr "隊伍已更換"
+
+msgid "Cancelled"
+msgstr "已取消"
+
+msgid "Character down"
+msgstr "角色倒下"
+
+msgid "Time"
+msgstr "時間"
+
+msgid "Character"
+msgstr "角色"
+
+msgid "Event"
+msgstr "事件"
+
+msgid "Details"
+msgstr "詳情"
+
+msgid "Rotation"
+msgstr "戰鬥軸"
+
+msgid "Healer available first"
+msgstr "治療位最先可切"
+
+msgid "No eligible switch"
+msgstr "暫無可切換角色"
+
+msgid "Long time off field"
+msgstr "離場時間過長"
+
+msgid "Intro by role priority"
+msgstr "按角色定位觸發變奏"
+
+msgid "Support switch limit reached"
+msgstr "輔助連續切換已達上限"
+
+msgid "Shortest remaining support buff"
+msgstr "輔助增益最先到期"
+
+msgid "Buffs active, return to main DPS"
+msgstr "增益生效，切回主輸出"
+
+msgid "Role priority"
+msgstr "按角色定位切換"
+
+msgid "Priority {value}"
+msgstr "優先級 {value}"
+
+msgid "Intro to apply buff"
+msgstr "變奏補增益"
+
+msgid "Apply buff"
+msgstr "補增益"
+
+msgid "Manual challenge start"
+msgstr "手動按 F 開戰"
+
+msgid ""
+"Wait for the challenge marker and interaction prompt to disappear together."
+msgstr "在挑戰標記附近等待手動按 F，標記和交互提示同時消失後判定開戰。"
+
+msgid "Clear selection"
+msgstr "清空選擇"
+
+msgid "Current session"
+msgstr "本次運行"
+
+msgid "Daily results"
+msgstr "日常執行結果"
+
+msgid "Result"
+msgstr "結果"
+
+msgid "Step"
+msgstr "任務項"
+
+msgid ""
+"Only failed steps can be retried. Check unconfirmed actions in the game."
+msgstr "只補跑失敗項。結果待確認的操作請在遊戲內核對。"
+
+msgid "No daily results yet."
+msgstr "暫無日常執行記錄。"
+
+msgid "Endgame"
+msgstr "終局配隊"
+
+msgid ""
+"Planning works offline. Formation and challenges require Simplified Chinese "
+"and 16:9. Rehearsal is on by default."
+msgstr "支援離線配隊。自動編隊和挑戰僅支援簡中游戲、16:9 畫面，預設只編隊不開打。"
+
+msgid "Endgame requires Simplified Chinese and 16:9."
+msgstr "終局自動執行僅支援簡體中文和 16:9 畫面。"
+
+msgid "End State Matrix"
+msgstr "終焉矩陣"
+
+msgid "Tower of Adversity"
+msgstr "逆境深塔"
+
+msgid "Whimpering Wastes"
+msgstr "冥歌海墟"
+
+msgid "Invalid nest selection. Select the locations again."
+msgstr "聚落選擇無效，請重新選擇點位。"
+
+msgid "Selected nests"
+msgstr "已選聚落"
+
+msgid "Nest locations"
+msgstr "聚落點位"
+
+msgid "Select nests"
+msgstr "選擇聚落"
+
+msgid "Mengzhou"
+msgstr "夢州"
+
+msgid "Lahai-Roi"
+msgstr "拉海洛"
+
+msgid "Simulacrum Nexus"
+msgstr "夢樞天羅"
+
+msgid "Southern Yuan Hills"
+msgstr "落淵南丘"
+
+msgid "Starblind Crashsite"
+msgstr "盲望之塌"
+
+msgid "Rebirth Uplands"
+msgstr "復生丘原"
+
+msgid "Stagnant Run"
+msgstr "陷足流川"
+
+msgid "Honami City"
+msgstr "穗波市"
+
+msgid "Three Heroes' Crest"
+msgstr "三王峯"
+
+msgid "Tideline Verge"
+msgstr "潮痕巖灘"
+
+msgid "The Wastelands"
+msgstr "受蝕地"
+
+msgid "Fallen Grave"
+msgstr "千歿沉島"
+
+msgid ""
+"Specific locations take priority over categories. Leave empty to use the "
+"task settings."
+msgstr "指定點位優先於分類。留空時沿用原任務設置。"
+
+msgid "Could not verify the open world. Remaining steps stopped."
+msgstr "無法確認已回到大世界，剩餘步驟已停止。"
+
+msgid "Daily reset detected. Start a new daily run."
+msgstr "檢測到日常刷新，請重新運行日常。"
+
+msgid "Daily step failed"
+msgstr "日常步驟失敗"
+
+msgid "No verified daily record for this account."
+msgstr "此帳號沒有可覈實的日常記錄。"
+
+msgid "The account, reset day or daily settings changed. Retry cancelled."
+msgstr "帳號、遊戲日或日常設定已變更，已取消補跑。"
+
+msgid "Retry failed steps only"
+msgstr "只補跑失敗項"
+
+msgid "Allocate Waveplates by runs"
+msgstr "按次數分配波片"
+
+msgid "Remaining Waveplates"
+msgstr "剩餘波片用途"
+
+msgid "Keep remaining Waveplates"
+msgstr "保留剩餘波片"
+
+msgid "Already satisfied"
+msgstr "已滿足"
+
+msgid "Not run"
+msgstr "未執行"
+
+msgid "Failed"
+msgstr "失敗"
+
+msgid "Needs verification"
+msgstr "待確認"
+
+msgid "Tacet runs"
+msgstr "無音區次數"
+
+msgid "Forgery runs"
+msgstr "凝素領域次數"
+
+msgid "Simulation runs"
+msgstr "模擬訓練次數"
+
+msgid "The recognized slot order differs from the endgame plan."
+msgstr "識別到的角色號位與終局方案不符。"
+
+msgid "Recognized team does not match the endgame plan"
+msgstr "識別到的隊伍與終局方案不符。"
+
+msgid "Could not verify the endgame team"
+msgstr "無法確認終局隊伍。"
+
+msgid "Waveplate balance could not be verified."
+msgstr "無法確認當前波片餘額。"
+
+msgid "Waveplate balance or reward dialog could not be verified."
+msgstr "無法覈實波片餘額或領獎彈窗。"
+
+msgid "Account not verified. Results are available for this session only."
+msgstr "未能確認帳號，結果僅在本次運行中可見。"
+
+msgid "Daily task incomplete"
+msgstr "日常未全部完成"
+
+msgid "Invalid Waveplate target."
+msgstr "波片使用目標無效。"
+
+msgid "Run counts must be non-negative integers."
+msgstr "次數必須爲非負整數。"
+
+msgid ""
+"Only retry failed steps for the same account, settings and reset day (04:00 "
+"UTC+8). Unconfirmed actions are never retried. Turn off for the next full "
+"run."
+msgstr "僅補跑同一帳號、同一設定、同一遊戲日（北京時間 4 點刷新）的失敗項。待確認項不會重試。下次完整執行前請關閉。"
+
+msgid ""
+"When daily Waveplates are needed, run in order: Tacet (60), Forgery (40), "
+"Simulation (40). Only current Waveplates are used. A double claim counts as "
+"two runs."
+msgstr "日常需要消耗波片時，依次執行無音區（60）、凝素領域（40）、模擬訓練（40）。只用當前波片，雙倍領取計兩次。"
+
+msgid "Run only after all specified counts are complete."
+msgstr "僅在指定次數全部完成後執行。"
+
+msgid "View results"
+msgstr "查看結果"
+
+msgid "Challenge recovery attempts exhausted."
+msgstr "已達到挑戰恢復次數上限。"
+
+msgid "Could not verify the selected nests: {names}"
+msgstr "無法確認所選聚落 {names}"
+
+msgid "Nest location could not be confirmed. Skipping the second teleport."
+msgstr "無法重新定位聚落，已跳過第二次傳送。"
+
+msgid "claim daily"
+msgstr "領取日常獎勵"
+
+msgid "claim mail"
+msgstr "領取郵件附件"
+
+msgid "Lily"
+msgstr "莉莉"
+
+msgid "Qingxiao"
+msgstr "清宵"
+
+msgid "Suoming"
+msgstr "鎖暝"

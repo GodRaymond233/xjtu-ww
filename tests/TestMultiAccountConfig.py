@@ -74,18 +74,33 @@ def daily_runner():
 
 class TestMultiAccountMode(unittest.TestCase):
     def test_default_mode_keeps_original_daily_flow(self):
+        from src.task.account.DailyProgress import identify_player
+
         runner = daily_runner()
         self.assertIs(runner.config['Per-account Configuration'], False)
-        runner.run_task_by_class = Mock()
+        daily = SimpleNamespace(executor=runner.executor, next_frame=Mock(), daily_labels={},
+                                ocr=Mock(return_value=[SimpleNamespace(name='UID 123456789')]))
+        runner.executor.get_task_by_class = lambda cls: daily
+        runner.get_task_by_class = runner.executor.get_task_by_class
+        player = identify_player(daily)
+        def run_daily(cls):
+            self.assertIs(cls, DailyTask)
+            daily.daily_player = identify_player(daily)
+        runner.run_task_by_class = Mock(side_effect=run_daily)
         runner.ensure_main = Mock()
         runner._switch_to_login = Mock()
         runner._detect_current_account_from_login = Mock(return_value='123****1234')
-        runner._select_and_login_account = Mock(return_value=None)
+        runner._select_and_login_account = Mock(side_effect=['234****2345', None])
+        daily.ocr.side_effect = [[SimpleNamespace(name=f'UID {uid}')] for uid in
+                                 ('987654321', '987654321', '123456789', '123456789')]
         with patch.object(WWOneTimeTask, 'run') as prepare:
             runner.run()
         prepare.assert_called_once_with(runner)
-        runner.run_task_by_class.assert_called_once_with(DailyTask)
+        self.assertEqual(2, runner.run_task_by_class.call_count)
         self.assertTrue(runner._is_done('123****1234'))
+        self.assertTrue(runner._is_done('234****2345'))
+        self.assertEqual('234****2345', daily.daily_labels[player])
+        self.assertEqual(2, len(daily.daily_labels))
 
     def test_separate_mode_delegates_and_propagates_failure_and_cancellation(self):
         runner = daily_runner()
@@ -461,6 +476,29 @@ class TestMultiAccountConfig(unittest.TestCase):
             for path, content in files.items():
                 self.assertEqual(path.read_bytes(), content)
 
+    def test_incomplete_daily_is_saved_as_failed_and_next_verified_account_can_run(self):
+        from src.task.account.DailyProgress import account_digest, identify_player
+        with tempfile.TemporaryDirectory() as folder:
+            task = ExampleTask()
+            store = MultiAccountConfigStore(folder)
+            store.save([account('first', task), account('second', task)])
+            runner = self.make_runner(executor_for([task], folder))
+            players = []
+
+            def run():
+                players.append(identify_player(task))
+                task.daily_summary = 'claim pending' if len(players) == 1 else ''
+
+            task.run = run
+            with patch.object(WWOneTimeTask, 'run'):
+                MultiAccountConfigTask.run(runner)
+            self.assertEqual(players, [account_digest('first'), account_digest('second')])
+            self.assertIsNone(identify_player(task))
+            self.assertEqual(runner.info['已完成'], ['second'])
+            self.assertEqual(store.load_results()['first']['status'], 'failed')
+            self.assertEqual(store.load_results()['first']['message'], 'claim pending')
+            self.assertEqual(store.load_results()['second']['status'], 'success')
+
     def test_consecutive_runs_recover_login_state_and_return_to_login(self):
         for initial_screen in ('world', 'login'):
             with self.subTest(initial_screen=initial_screen), tempfile.TemporaryDirectory() as folder:
@@ -613,10 +651,11 @@ class TestMultiAccountConfig(unittest.TestCase):
         mouse.enable.assert_called_once()
 
     def test_login_confirms_target_before_clicking_login(self):
-        for displayed in ('123****1234', '234****2345'):
-            with self.subTest(displayed=displayed):
+        for displayed, child in (('123****1234', False), ('123****1234', True), ('234****2345', False)):
+            with self.subTest(displayed=displayed, child=child):
                 mouse = SimpleNamespace(enabled=True, disable=Mock(), enable=Mock())
                 runner = SimpleNamespace(tr=str,
+                    hwnd=SimpleNamespace(is_child_session=child),
                     executor=SimpleNamespace(get_task_by_class=lambda cls: mouse),
                     _login_combo=lambda: None,
                     sleep=Mock(), click=Mock(), find_account_drop_down=Mock(return_value='dropdown'),
@@ -630,7 +669,11 @@ class TestMultiAccountConfig(unittest.TestCase):
                 )
                 if displayed.startswith('123'):
                     MultiAccountConfigTask._login_target_account(runner, '1231234')
-                    runner.click.assert_any_call(['login'], after_sleep=3)
+                    if child:
+                        runner.find_boxes.assert_not_called()
+                        runner.click.assert_called_once_with('dropdown', after_sleep=2)
+                    else:
+                        runner.click.assert_any_call(['login'], after_sleep=3)
                     runner.ensure_main.assert_called_once_with(time_out=180)
                     self.assertFalse(runner.logged_in)
                     self.assertFalse(runner._login_cursor_active)

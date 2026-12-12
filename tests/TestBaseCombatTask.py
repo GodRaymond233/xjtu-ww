@@ -1,9 +1,131 @@
 import ast
+import json
+import tempfile
 import unittest
+import zipfile
 from pathlib import Path
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
-from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException
+from ok import TaskDisabledException
+from src.char.CharFactory import char_dict
+from src.combat.Review import ReviewHistory, first_difference, hud_preview
+from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException, TeamChangedException
+
+
+class TestCombatSession(unittest.TestCase):
+    def test_compare_latency_and_export_only_the_selected_fight(self):
+        history = ReviewHistory()
+        task = SimpleNamespace(chars=[SimpleNamespace(char_name=n) for n in list(char_dict)[:3]],
+                               rotation_title='private-user', rotation_id='a' * 64, rotation_status='import')
+        history.begin(task)
+        self.assertFalse(hasattr(task, 'combat_review'))
+        self.assertIs(task, history.live_task)
+        history.finish(task, 'ended')
+        self.assertIsNone(history.live_task)
+        self.assertEqual(history.completed(), [])
+        history.enabled = True
+        for delay in (.1, .8):
+            with patch('src.combat.Review.time.monotonic', side_effect=[0, 0, 1, 1 + delay, 3]):
+                history.begin(task)
+                run = task.combat_review
+                run.record('actor', 0)
+                run.record('request', 1)
+                run.record('switch', 1)
+                history.finish(task, 'ended')
+        slow, fast = history.completed()
+        self.assertAlmostEqual(slow.field[0], 1.8)
+        self.assertEqual(first_difference(slow, fast)[0][-1], .8)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'review.zip'
+            slow.preview = b'preview'
+            slow.export(path)
+            with zipfile.ZipFile(path) as archive:
+                self.assertEqual(archive.namelist(), ['combat.json'])
+                content = archive.read('combat.json')
+                self.assertNotIn(b'private-user', content)
+                self.assertEqual(json.loads(content)['events'][2], [1.8, 'switch', 1, .8])
+        history.begin(task)
+        history.stop()
+        history.enabled = True
+        history.finish(task, 'ended')
+        self.assertEqual(len(history.completed()), 2)
+
+    def test_preview_excludes_uid_strip_and_unknown_aspect_ratios(self):
+        import cv2
+        import numpy as np
+
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        frame[-35:, -320:] = 255
+        image = cv2.imdecode(np.frombuffer(hud_preview(frame), dtype=np.uint8), cv2.IMREAD_COLOR)
+        self.assertFalse(image.any())
+        self.assertIsNone(hud_preview(frame[:, :1000]))
+
+    def test_stalled_builtin_turn_excludes_pause_freeze_and_imported_rotations(self):
+        task = BaseCombatTask.__new__(BaseCombatTask)
+        task._executor = SimpleNamespace(pause_start=None)
+        task._in_liberation = False
+        task.rotation_status = 'builtin'
+        task.log_debug = Mock()
+        task.switch_next_char = Mock()
+        task.in_combat = lambda: True
+        char = type('Actor', (), {'__module__': 'src.char.TestActor'})()
+        task.get_current_char = lambda: char
+        completed = []
+        def perform():
+            task.executor.pause_start = 120
+            now.return_value = 180
+            task._guard_rotation()
+            task.freeze_durations = [(182, 4, 0)]
+            now.return_value = 211
+            task._guard_rotation()
+            completed.append('resume')
+            now.return_value = 215
+            task._guard_rotation()
+            completed.append('finish')
+        char.perform = perform
+        with patch('src.combat.RotationGuard.time.time', return_value=100) as now:
+            task.perform_current(char)
+            self.assertEqual(completed, ['resume'])
+            task.rotation_status = 'import'
+            now.return_value = 100
+            task.perform_current(char)
+        self.assertEqual(completed, ['resume', 'resume', 'finish'])
+        task.switch_next_char.assert_called_once_with(char)
+
+    def test_cancel_releases_only_inputs_held_during_this_turn(self):
+        task = BaseCombatTask.__new__(BaseCombatTask)
+        task._executor = Mock()
+        task.validate_key = str
+        def perform():
+            task.send_key_down('e')
+            task.send_key_down('w')
+            task.send_key_up('w')
+            raise TaskDisabledException()
+        with self.assertRaises(TaskDisabledException):
+            task.perform_current(SimpleNamespace(perform=perform))
+        self.assertEqual([c.args[0] for c in task.executor.interaction.send_key_up.call_args_list], ['w', 'e'])
+        task.executor.interaction.mouse_up.assert_not_called()
+
+    def test_team_change_requires_repeated_positive_recognition(self):
+        task = BaseCombatTask.__new__(BaseCombatTask)
+        labels = list(dict.fromkeys(info['canonical_name'] for info in char_dict.values()))
+        task.chars = [SimpleNamespace(char_name=n) for n in labels[:3]]
+        task.auto_refresh_team = task._in_combat = True
+        task._in_liberation = False
+        task.in_team = lambda: (True, 0, 3)
+        task.reset_to_false = Mock()
+        task.get_box_by_name = str
+        task.find_best_match_in_box = Mock(side_effect=[None, FakeBox(labels[3]), FakeBox(labels[3])])
+        with patch('src.char.CharFactory._find_registered_char', side_effect=[False, True, True] * 3), \
+                patch('src.combat.RotationGuard.time.monotonic', side_effect=[1, 3, 4]):
+            task.check_team_changed()
+            task.check_team_changed()
+            self.assertEqual(task.chars[0].char_name, labels[0])
+            with self.assertRaises(TeamChangedException):
+                task.check_team_changed()
+        self.assertEqual(task.chars, [None] * 3)
+        task.reset_to_false.assert_called_once()
 
 
 class FakeBox:
@@ -256,6 +378,126 @@ class TestRefreshCd(unittest.TestCase):
         self.assertEqual(6.3, task.cds[0]["liberation"])
         self.assertEqual(3, task.ocr.call_count)
 
+
+
+class TestRefreshCdDimFallback(unittest.TestCase):
+    """CD 数字在暗态（约 137 灰度）时用降级阈值补读；亮态仍只走近白阈值。"""
+
+    def _make_task(self, bright_results, dim_results):
+        from src.task.BaseWWTask import isolate_white_text_to_black, isolate_dim_text_to_black
+
+        task = BaseCombatTask.__new__(BaseCombatTask)
+        task.scene = Mock(cd_refreshed=False)
+        task.cds = {}
+        task.get_current_char = Mock(return_value=Mock(index=0))
+        task.width_of_screen = Mock(side_effect=lambda x: x * 1920)
+        task.height_of_screen = Mock(side_effect=lambda y: y * 1080)
+        task.log_debug = Mock()
+        bright = list(bright_results)
+        dim = list(dim_results)
+        calls = []
+
+        def fake_ocr(*args, **kwargs):
+            processor = kwargs.get('frame_processor')
+            calls.append(processor.__name__)
+            if processor is isolate_white_text_to_black:
+                return list(bright.pop(0)) if bright else []
+            if processor is isolate_dim_text_to_black:
+                return list(dim.pop(0)) if dim else []
+            return []
+
+        task.ocr = fake_ocr
+        return task, calls
+
+    def test_helper_falls_back_to_dim_when_near_white_is_empty(self):
+        task, calls = self._make_task([[]], [[FakeBox('10.0', x=1604)]])
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_white_text_to_black', 'isolate_dim_text_to_black'], calls)
+        self.assertEqual('10.0', texts[0].name)
+        self.assertTrue(task._cd_dim_text)
+
+    def test_helper_keeps_near_white_when_it_reads_a_digit(self):
+        task, calls = self._make_task([[FakeBox('1.7', x=1604)]], [])
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_white_text_to_black'], calls)
+        self.assertEqual('1.7', texts[0].name)
+        self.assertFalse(getattr(task, '_cd_dim_text', False))
+
+    def test_helper_in_dim_mode_reads_once(self):
+        task, calls = self._make_task([[FakeBox('2.5', x=1604)]], [[FakeBox('9.0', x=1604)]])
+        task._cd_dim_text = True
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_dim_text_to_black'], calls)
+        self.assertEqual('9.0', texts[0].name)
+
+    def test_helper_in_dim_mode_recovers_when_empty(self):
+        task, calls = self._make_task([[FakeBox('3.0', x=1604)]], [[]])
+        task._cd_dim_text = True
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_dim_text_to_black', 'isolate_white_text_to_black'], calls)
+        self.assertEqual('3.0', texts[0].name)
+        self.assertFalse(task._cd_dim_text)
+
+    def test_helper_in_dim_mode_empty_does_not_repeat_dim_ocr(self):
+        task, calls = self._make_task([[]], [[]])
+        task._cd_dim_text = True
+
+        texts = task._cd_ocr_text(0.82, 0.86, 0.97, 0.93)
+
+        self.assertEqual(['isolate_dim_text_to_black', 'isolate_white_text_to_black'], calls)
+        self.assertEqual([], texts)
+        self.assertFalse(task._cd_dim_text)
+
+    def test_refresh_cd_falls_back_on_a_dim_frame(self):
+        task, _ = self._make_task([[]], [[FakeBox('10.0', x=1604)]])
+
+        task.refresh_cd()
+
+        self.assertEqual(10.0, task.cds[0]['resonance'])
+        self.assertTrue(task._cd_dim_text)
+
+    def test_refresh_cd_cross_boundary_dim_frame_re_ocrs_with_dim_processor(self):
+        task, calls = self._make_task(
+            [[]],
+            [
+                [FakeBox('10.0 12.0', x=1600, width=100)],
+                [FakeBox('10.0', x=1604, width=30)],
+                [FakeBox('12.0', x=1670, width=30)],
+            ],
+        )
+
+        task.refresh_cd()
+
+        self.assertEqual(
+            [
+                'isolate_white_text_to_black',
+                'isolate_dim_text_to_black',
+                'isolate_dim_text_to_black',
+                'isolate_dim_text_to_black',
+            ],
+            calls,
+        )
+        self.assertEqual(10.0, task.cds[0]['resonance'])
+        self.assertEqual(12.0, task.cds[0]['echo'])
+        self.assertEqual(0, task.cds[0]['liberation'])
+        self.assertTrue(task._cd_dim_text)
+
+    def test_refresh_cd_stays_single_pass_on_a_bright_frame(self):
+        task, calls = self._make_task([[FakeBox('1.7', x=1604)]], [])
+
+        task.refresh_cd()
+
+        self.assertEqual(['isolate_white_text_to_black'], calls)
+        self.assertEqual(1.7, task.cds[0]['resonance'])
+        self.assertFalse(getattr(task, '_cd_dim_text', False))
 
 
 if __name__ == "__main__":

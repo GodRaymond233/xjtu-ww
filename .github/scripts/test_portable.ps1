@@ -18,6 +18,12 @@ try {
     Copy-Item -LiteralPath $package -Destination $smokeDirectory -Recurse
     foreach ($required in @('xjtu-ww.exe', 'version.txt', 'src/gui/CharacterCodeTab.cp312-win_amd64.pyd',
                             'src/char/BaseChar.cp312-win_amd64.pyd', 'workshop_bundle/teams.json',
+                            'workshop_bundle/samples.json', 'THIRD_PARTY_NOTICES.md',
+                            'src/char/Workshop.cp312-win_amd64.pyd', 'src/char/TeamVariants.cp312-win_amd64.pyd',
+                            'src/gui/EndgameTab.cp312-win_amd64.pyd', 'src/gui/CombatReviewTab.cp312-win_amd64.pyd',
+                            'src/gui/DailyDialogs.cp312-win_amd64.pyd', 'src/endgame/planner.cp312-win_amd64.pyd',
+                            'src/task/account/DailyProgress.cp312-win_amd64.pyd',
+                            'assets/char_heads/Yangyang.png', 'assets/nests/CureA.png',
                             'char_sources/BaseChar.py', 'char_sources/Lily.py',
                             'char_sources/Zani.py',
                             'onnxocr/models/ppocrv6/small/det/det.onnx',
@@ -28,7 +34,7 @@ try {
             throw "Missing portable runtime file: $required"
         }
     }
-    foreach ($source in @('GalGameTask', 'RahaiBlocksTask', 'rahai_blocks')) {
+    foreach ($source in @('GalGameTask', 'RahaiBlocksTask', 'rahai_blocks', 'TowerTask', 'MatrixTask', 'WastesTask')) {
         if (Test-Path -LiteralPath (Join-Path $smokeDirectory "src/task/$source.py")) {
             throw "Unexpected plaintext task source: $source.py"
         }

@@ -2472,3 +2472,545 @@ msgstr ""
 #: src/task/DailyTask.py
 msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
 msgstr "El Objetivo de mejora requiere chino simplificado; se usará Supresión Tácita en su lugar."
+
+msgid "Any slot"
+msgstr "Cualquier posición"
+
+msgid "Any weapon"
+msgstr "Cualquier arma"
+
+msgid "Energy Regen"
+msgstr "Recarga de energía"
+
+msgid "Signature"
+msgstr "Arma exclusiva"
+
+msgid "Unspecified"
+msgstr "Sin especificar"
+
+msgid "Tower"
+msgstr "Torre"
+
+msgid "Matrix"
+msgstr "Matriz"
+
+msgid "Wastes"
+msgstr "Páramos"
+
+msgid "4C farming"
+msgstr "Farmear 4C"
+
+msgid "General"
+msgstr "General"
+
+msgid "Spectro"
+msgstr "Espectro"
+
+msgid "Aero"
+msgstr "Aero"
+
+msgid "Havoc"
+msgstr "Destrucción"
+
+msgid "Electro"
+msgstr "Electro"
+
+msgid "All scenes"
+msgstr "Todos los modos"
+
+msgid "Apply rotation"
+msgstr "Aplicar rotación"
+
+msgid "Author sample · not minimum requirements"
+msgstr "Ejemplo del autor · Solo como referencia"
+
+msgid "Author sample · select scenes to include it"
+msgstr "Elige modos para incluir la configuración de ejemplo"
+
+msgid "Bundled"
+msgstr "Incluida"
+
+msgid "Cached"
+msgstr "En caché"
+
+msgid "Locally edited"
+msgstr "Editada localmente"
+
+msgid "Selected"
+msgstr "Elegida"
+
+msgid "Update available"
+msgstr "Actualizable"
+
+msgid "Delete rotation"
+msgstr "Borrar rotación"
+
+msgid "Each slot must be unique."
+msgstr "Cada personaje debe ocupar una posición distinta."
+
+msgid "Refresh failed. Your previous catalog is still available."
+msgstr "No se pudo actualizar. El catálogo anterior sigue disponible."
+
+msgid "Refresh online"
+msgstr "Actualizar"
+
+msgid "Saved · pending reload"
+msgstr "Guardada · Recarga pendiente"
+
+msgid "Scene"
+msgstr "Modo"
+
+msgid "Slot order differs from the last detected team"
+msgstr "El orden difiere del último equipo detectado"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid ""
+"The current rotation will be kept. Import scripts only from trusted authors."
+msgstr ""
+"Se guardará la rotación actual. Importa solo scripts de autores de "
+"confianza."
+
+msgid "Workshop verified and updated."
+msgstr "Taller verificado y actualizado."
+
+msgid "Slot"
+msgstr "Puesto"
+
+msgid "Chain"
+msgstr "Cadena"
+
+msgid "Weapon"
+msgstr "Arma"
+
+msgid "Rank"
+msgstr "Rango"
+
+msgid "View changes"
+msgstr "Ver cambios"
+
+msgid "Combat review"
+msgstr "Análisis de combate"
+
+msgid "Add the displayed image to the ZIP"
+msgstr "Incluir la imagen en el ZIP"
+
+msgid "Clear history"
+msgstr "Borrar historial"
+
+msgid "Compare fights"
+msgstr "Comparar combates"
+
+msgid "Compare with…"
+msgstr "Comparar con…"
+
+msgid "Event preview"
+msgstr "Eventos del combate"
+
+msgid "Export selected fight"
+msgstr "Exportar combate"
+
+msgid "First difference"
+msgstr "Primera diferencia"
+
+msgid "Include timer and skills preview"
+msgstr "Guardar temporizador y habilidades"
+
+msgid "Intro"
+msgstr "Intro"
+
+msgid ""
+"Keeps the last 20 fights in memory. No automatic uploads. Times include "
+"animations and pauses."
+msgstr ""
+"Conserva en memoria los últimos 20 combates. Sin envíos automáticos. El "
+"tiempo incluye animaciones y pausas."
+
+msgid "Live combat"
+msgstr "Combate actual"
+
+msgid "Longest input gap {gap}s · retargets {count}"
+msgstr "Pausa máxima {gap} s · Objetivo recuperado {count} veces"
+
+msgid "No action difference or switch delay of 0.25 s or more"
+msgstr "Mismo orden y diferencias de cambio menores de 0,25 s"
+
+msgid "No recorded fights"
+msgstr "No hay combates guardados"
+
+msgid "Record combat events this session"
+msgstr "Registrar esta sesión"
+
+msgid "Saved"
+msgstr "Guardado"
+
+msgid "Switches {done}/{requested} · slowest {delay}"
+msgstr "Cambios {done}/{requested} · Máximo {delay}"
+
+msgid "Team not confirmed"
+msgstr "Equipo sin confirmar"
+
+msgid ""
+"The ZIP contains the selected events and metrics. Names of accounts, paths, "
+"scripts and other fights are excluded."
+msgstr ""
+"El ZIP contiene los eventos y métricas del combate elegido. Se excluyen "
+"cuentas, rutas, scripts y otros combates."
+
+msgid "The event list was truncated."
+msgstr "La lista de eventos se ha truncado."
+
+msgid "Waiting for combat"
+msgstr "Esperando combate"
+
+msgid "On field"
+msgstr "En campo"
+
+msgid "Switch confirmed"
+msgstr "Cambio confirmado"
+
+msgid "Switch requested"
+msgstr "Cambio solicitado"
+
+msgid "Switch decision"
+msgstr "Motivo del cambio"
+
+msgid "Resonance"
+msgstr "Habilidad de Resonancia"
+
+msgid "Liberation"
+msgstr "Liberación de Resonancia"
+
+msgid "Attack"
+msgstr "Ataque"
+
+msgid "Hold"
+msgstr "Mantener"
+
+msgid "Concerto"
+msgstr "Energía de Concierto"
+
+msgid "Cooldowns"
+msgstr "Enfriamientos"
+
+msgid "Rotation timeout"
+msgstr "Turno agotado"
+
+msgid "Retarget"
+msgstr "Volver a fijar"
+
+msgid "End"
+msgstr "Fin"
+
+msgid "Built in"
+msgstr "Código integrado"
+
+msgid "Imported"
+msgstr "Importada"
+
+msgid "Loading failed · using built-in code"
+msgstr "Error al cargar · Se usa el código integrado"
+
+msgid "Ended"
+msgstr "Finalizado"
+
+msgid "Interrupted"
+msgstr "Interrumpido"
+
+msgid "Team changed"
+msgstr "Equipo cambiado"
+
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgid "Character down"
+msgstr "Personaje caído"
+
+msgid "Time"
+msgstr "Tiempo"
+
+msgid "Character"
+msgstr "Personaje"
+
+msgid "Event"
+msgstr "Evento"
+
+msgid "Details"
+msgstr "Detalles"
+
+msgid "Rotation"
+msgstr "Rotación"
+
+msgid "Healer available first"
+msgstr "Sanador disponible antes"
+
+msgid "No eligible switch"
+msgstr "No hay cambio posible"
+
+msgid "Long time off field"
+msgstr "Demasiado tiempo en reserva"
+
+msgid "Intro by role priority"
+msgstr "Intro por prioridad de rol"
+
+msgid "Support switch limit reached"
+msgstr "Límite de cambios de apoyo"
+
+msgid "Shortest remaining support buff"
+msgstr "Mejora de apoyo más próxima a expirar"
+
+msgid "Buffs active, return to main DPS"
+msgstr "Mejoras activas, volver al DPS principal"
+
+msgid "Role priority"
+msgstr "Prioridad de rol"
+
+msgid "Priority {value}"
+msgstr "Prioridad {value}"
+
+msgid "Intro to apply buff"
+msgstr "Aplicar mejora con Intro"
+
+msgid "Apply buff"
+msgstr "Aplicar mejora"
+
+msgid "Manual challenge start"
+msgstr "Iniciar desafío con F"
+
+msgid ""
+"Wait for the challenge marker and interaction prompt to disappear together."
+msgstr ""
+"Espera a que desaparezcan a la vez el marcador del desafío y el aviso de "
+"interacción."
+
+msgid "Clear selection"
+msgstr "Quitar selección"
+
+msgid "Current session"
+msgstr "Sesión actual"
+
+msgid "Daily results"
+msgstr "Resultados diarios"
+
+msgid "Result"
+msgstr "Resultado"
+
+msgid "Step"
+msgstr "Paso"
+
+msgid ""
+"Only failed steps can be retried. Check unconfirmed actions in the game."
+msgstr ""
+"Solo se reintentan los pasos fallidos. Comprueba los pendientes en el juego."
+
+msgid "No daily results yet."
+msgstr "Aún no hay resultados diarios."
+
+msgid "Endgame"
+msgstr "Desafíos finales"
+
+msgid ""
+"Planning works offline. Formation and challenges require Simplified Chinese "
+"and 16:9. Rehearsal is on by default."
+msgstr ""
+"Puedes planificar sin conexión. El equipo automático y los desafíos "
+"requieren chino simplificado y 16:9. Por defecto solo se forma el equipo."
+
+msgid "Endgame requires Simplified Chinese and 16:9."
+msgstr "Se requiere chino simplificado y formato 16:9."
+
+msgid "End State Matrix"
+msgstr "Matriz final"
+
+msgid "Tower of Adversity"
+msgstr "Torre de la Adversidad"
+
+msgid "Whimpering Wastes"
+msgstr "Páramos quejumbrosos"
+
+msgid "Invalid nest selection. Select the locations again."
+msgstr "Selección de nidos no válida. Elige las ubicaciones de nuevo."
+
+msgid "Selected nests"
+msgstr "Nidos elegidos"
+
+msgid "Nest locations"
+msgstr "Ubicación de nidos"
+
+msgid "Select nests"
+msgstr "Elegir nidos"
+
+msgid "Mengzhou"
+msgstr "Mengzhou"
+
+msgid "Lahai-Roi"
+msgstr "Lahai-Roi"
+
+msgid "Simulacrum Nexus"
+msgstr "Nexo de simulacros"
+
+msgid "Southern Yuan Hills"
+msgstr "Colinas del sur de Yuan"
+
+msgid "Starblind Crashsite"
+msgstr "Zona de impacto estelar"
+
+msgid "Rebirth Uplands"
+msgstr "Altos del renacimiento"
+
+msgid "Stagnant Run"
+msgstr "Cauce estancado"
+
+msgid "Honami City"
+msgstr "Ciudad de Honami"
+
+msgid "Three Heroes' Crest"
+msgstr "Cima de los tres héroes"
+
+msgid "Tideline Verge"
+msgstr "Orilla de la marea"
+
+msgid "The Wastelands"
+msgstr "Tierras baldías"
+
+msgid "Fallen Grave"
+msgstr "Tumba caída"
+
+msgid ""
+"Specific locations take priority over categories. Leave empty to use the "
+"task settings."
+msgstr ""
+"Las ubicaciones tienen prioridad. Sin selección se usan los ajustes de la "
+"tarea."
+
+msgid "Could not verify the open world. Remaining steps stopped."
+msgstr ""
+"No se pudo confirmar el regreso al mundo abierto. Se han detenido los pasos "
+"restantes."
+
+msgid "Daily reset detected. Start a new daily run."
+msgstr "El día se ha reiniciado. Inicia una nueva tarea diaria."
+
+msgid "Daily step failed"
+msgstr "Paso diario fallido"
+
+msgid "No verified daily record for this account."
+msgstr "No hay un registro diario verificado para esta cuenta."
+
+msgid "The account, reset day or daily settings changed. Retry cancelled."
+msgstr ""
+"La cuenta, el día o la configuración han cambiado. Reintento cancelado."
+
+msgid "Retry failed steps only"
+msgstr "Reintentar solo los fallos"
+
+msgid "Allocate Waveplates by runs"
+msgstr "Repartir placas por intentos"
+
+msgid "Remaining Waveplates"
+msgstr "Placas restantes"
+
+msgid "Keep remaining Waveplates"
+msgstr "Guardar placas restantes"
+
+msgid "Already satisfied"
+msgstr "Ya cumplido"
+
+msgid "Not run"
+msgstr "Sin ejecutar"
+
+msgid "Failed"
+msgstr "Falló"
+
+msgid "Needs verification"
+msgstr "Pendiente de verificar"
+
+msgid "Tacet runs"
+msgstr "Intentos de zona tácita"
+
+msgid "Forgery runs"
+msgstr "Intentos de forja"
+
+msgid "Simulation runs"
+msgstr "Intentos de simulación"
+
+msgid "The recognized slot order differs from the endgame plan."
+msgstr "El orden detectado difiere del equipo previsto."
+
+msgid "Recognized team does not match the endgame plan"
+msgstr "El equipo detectado no coincide con el previsto."
+
+msgid "Could not verify the endgame team"
+msgstr "No se pudo verificar el equipo."
+
+msgid "Waveplate balance could not be verified."
+msgstr "No se pudo verificar el saldo de placas."
+
+msgid "Waveplate balance or reward dialog could not be verified."
+msgstr "No se pudieron verificar el saldo o la recompensa."
+
+msgid "Account not verified. Results are available for this session only."
+msgstr ""
+"La cuenta no se ha verificado. Los resultados solo estarán disponibles en "
+"esta sesión."
+
+msgid "Daily task incomplete"
+msgstr "Quedan tareas diarias"
+
+msgid "Invalid Waveplate target."
+msgstr "Destino de placas no válido."
+
+msgid "Run counts must be non-negative integers."
+msgstr "Los intentos deben ser números enteros no negativos."
+
+msgid ""
+"Only retry failed steps for the same account, settings and reset day (04:00 "
+"UTC+8). Unconfirmed actions are never retried. Turn off for the next full "
+"run."
+msgstr ""
+"Reintenta solo los fallos de la misma cuenta, ajustes y día (reinicio a las "
+"04:00 UTC+8). Se omiten las acciones pendientes. Desactiva para la próxima "
+"ejecución completa."
+
+msgid ""
+"When daily Waveplates are needed, run in order: Tacet (60), Forgery (40), "
+"Simulation (40). Only current Waveplates are used. A double claim counts as "
+"two runs."
+msgstr ""
+"Si se requieren placas, se usa zona tácita (60), forja (40) y simulación "
+"(40), en ese orden. No usa reservas. La recompensa doble cuenta como dos "
+"intentos."
+
+msgid "Run only after all specified counts are complete."
+msgstr "Solo al completar todos los intentos indicados."
+
+msgid "View results"
+msgstr "Ver resultados"
+
+msgid "Challenge recovery attempts exhausted."
+msgstr "Se agotaron los intentos de recuperación."
+
+msgid "Could not verify the selected nests: {names}"
+msgstr "No se pudieron verificar estos nidos {names}"
+
+msgid "Nest location could not be confirmed. Skipping the second teleport."
+msgstr "No se confirmó la ubicación del nido. Se omite el segundo viaje."
+
+msgid "claim daily"
+msgstr "Recoger recompensas diarias"
+
+msgid "claim mail"
+msgstr "Recoger adjuntos del correo"
+
+msgid "Farm Nightmare Nest for Daily Echo"
+msgstr "Obtener un Eco diario en el nido de pesadilla"
+
+msgid "Lily"
+msgstr "Lily"
+
+msgid "Qingxiao"
+msgstr "Qingxiao"
+
+msgid "Suoming"
+msgstr "Suoming"

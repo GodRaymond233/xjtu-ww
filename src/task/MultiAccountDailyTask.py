@@ -13,6 +13,7 @@ from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.BaseCombatTask import BaseCombatTask
 from src.task.BaseWWTask import LOGIN_TEXTS
 from src.task.MouseResetTask import MouseResetTask
+from src.task.account.MultiAccountConfigStore import account_key_from_ocr
 from src.task.task_icons import task_icon
 
 account_pattern = re.compile(r'\*\*\*\*')
@@ -77,6 +78,35 @@ def select_combo_item(combo, index):
     return _SendMessageW(combo, CB_GETCURSEL, 0, 0) == index
 
 
+def finish_account_login(task):
+    # Child sessions expose the login button through wait_login, not the host desktop.
+    if not getattr(getattr(task, 'hwnd', None), 'is_child_session', False):
+        task.sleep(4)
+        login = task.find_boxes(task.ocr(), boundary=task.box_of_screen(0.3, 0.3, 0.7, 0.8),
+                                match=LOGIN_TEXTS)
+        if login:
+            task.click(login, after_sleep=3)
+        else:
+            task.click_relative(0.5, 0.568, hcenter=True, vcenter=True, after_sleep=3)
+    task.logged_in = False
+    task.ensure_main(time_out=180)
+
+
+def select_open_account(task, target):
+    """Use keys only while several account rows are still visible after clicking."""
+    boxes = sorted(task.ocr(match=account_pattern), key=lambda box: box.y)
+    keys = [account_key_from_ocr(box.name) for box in boxes]
+    if len(keys) > 1 and keys[0] in keys[1:]:
+        keys.pop(0)  # The selected label can also appear above the list.
+    if not target or len(keys) < 2 or keys.count(target) != 1 or len(set(keys)) != len(keys):
+        return False
+    task.send_key('home', after_sleep=.12)
+    for _ in range(keys.index(target)):
+        task.send_key('down', after_sleep=.12)
+    task.send_key('enter', after_sleep=1.5)
+    return True
+
+
 class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
 
     def __init__(self, *args, **kwargs):
@@ -121,19 +151,31 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
         WWOneTimeTask.run(self)
         self.done_set.clear()
         self.all_accounts.clear()
+        daily = self.get_task_by_class(DailyTask) if hasattr(self.executor, 'get_task_by_class') else None
+        failed = {}
 
+        def record_attempt(name):
+            self._mark_done(name)
+            if getattr(daily, 'daily_player', None) and '*' in name:
+                daily.daily_labels[daily.daily_player] = name
+            if summary := getattr(daily, 'daily_summary', ''):
+                failed[normalize_account_name(name)] = summary
+                self.info_set(self.tr('Daily task incomplete'), dict(failed))
+            self.info_set('Completed', self.done_set.difference(failed))
+
+        # The first account is identified on logout. Use the same HUD identity
+        # for every account so a later retry can start from any position.
         self.run_task_by_class(DailyTask)
         self.ensure_main(time_out=100)
         self._switch_to_login()
         detected = self._detect_current_account_from_login()
-        self._mark_done(detected)
-
-        self.info_set('Completed', self.done_set)
+        if not detected:
+            raise WaitFailedException(self.tr('Failed to switch account'))
+        record_attempt(detected)
 
         while next_account := self._select_and_login_account():
-            self.info_set('Completed', self.done_set)
             self.run_task_by_class(DailyTask)
-            self._mark_done(next_account)
+            record_attempt(next_account)
             self.ensure_main(time_out=100)
             self._switch_to_login()
 
@@ -169,7 +211,10 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                         time_out=60, settle_time=2, raise_if_not_found=True)
 
     def _login_combo(self):
-        return find_login_combo(self.hwnd.hwnd if self.hwnd else 0)
+        window = self.hwnd
+        if getattr(window, 'is_child_session', False):
+            return None
+        return find_login_combo(getattr(window, 'hwnd', 0))
 
     def _select_account_by_combo(self, combo):
         accounts = combo_items(combo)
@@ -191,7 +236,7 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                 self.log_info(self.tr('Current account: {account}').format(account=account))
                 return account
         texts = self.ocr(match=account_pattern)
-        if texts:
+        if len(texts) == 1:
             self.log_info(self.tr('Current account: {account}').format(account=texts[0]))
             return texts[0].name
         return None
@@ -199,13 +244,12 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
     def _click_account_in_list(self):
         accounts = self.ocr(match=account_pattern)
         next_account = None
-        # self.screenshot('_click_account_in_list')
         for account in accounts:
             self.all_accounts.add(normalize_account_name(account.name))
             self.info_set('All Accounts', self.all_accounts)
             if next_account is None and not self._is_done(account.name):
                 next_account = account.name
-                self.click(account, after_sleep=2)
+                self.click(account, down_time=.1, after_sleep=1.5)
         self.log_info(self.tr('Click next account: {account}').format(account=next_account))
         return next_account
 
@@ -225,13 +269,6 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
             # 找不到原生 ComboBox 时（如其他登录界面）走原有的 OCR + 点击流程
             max_retries = 0 if combo else 5
             for attempt in range(1, max_retries + 1):
-                # self.ensure_in_front()
-                # self.update_capture({
-                #     'windows': {
-                #         'interaction': 'Pynput',
-                #         'capture_method': 'ForegroundBitBlt',
-                #     }
-                # })
                 self.sleep(1)
                 drop_down = self.find_account_drop_down()
                 if drop_down:
@@ -255,36 +292,21 @@ class MultiAccountDailyTask(WWOneTimeTask, BaseCombatTask):
                     # Nothing readable in the account list: keep the original failure signal.
                     raise WaitFailedException()
                 self.sleep(1)
-                current_account = self._detect_current_account_from_login()
+                displayed = self._detect_current_account_from_login()
+                if not displayed and select_open_account(self, account_key_from_ocr(account)):
+                    displayed = self._detect_current_account_from_login()
                 self.log_info(self.tr('Selected account: {selected}, displayed account: {displayed}').format(
-                    selected=account, displayed=current_account))
-                if self._same_account(account, current_account):
+                    selected=account, displayed=displayed))
+                if self._same_account(account, displayed):
+                    current_account = displayed
                     self.log_info(self.tr('Confirmed selected account: {account}').format(account=account))
                     break
                 if attempt < max_retries:
                     self.log_info(self.tr('Account display does not match, retrying ({attempt}/{max_retries})').format(
                         attempt=attempt, max_retries=max_retries))
-                else:
-                    self.log_error(self.tr(
-                        'Account selection failed after {max_retries} retries; {account} is still not displayed. Continuing login attempt'
-                    ).format(max_retries=max_retries, account=account))
-                    raise Exception(self.tr('Failed to switch account'))
-            self.sleep(4)
-            texts = self.ocr()
-            login_btn = self.find_boxes(texts, boundary=self.box_of_screen(0.3, 0.3, 0.7, 0.8),
-                                        match=LOGIN_TEXTS)
-            if login_btn:
-                self.click(login_btn, after_sleep=3)
-            else:
-                self.click_relative(0.5, 0.568, hcenter=True, vcenter=True, after_sleep=3)
-            self.logged_in = False
-            # self.update_capture({
-            #     'windows': {
-            #         'interaction': 'PostMessage',
-            #         'capture_method': ['WGC', 'BitBlt_RenderFull'],
-            #     }
-            # })
-            self.ensure_main(time_out=180)
+            if not current_account:
+                raise WaitFailedException(self.tr('Failed to switch account'))
+            finish_account_login(self)
             self.log_info(self.tr('Login successful'))
             return current_account
         finally:

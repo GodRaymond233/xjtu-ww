@@ -3,6 +3,7 @@ from ok.task.exceptions import WaitFailedException
 from src.task.BaseCombatTask import BaseCombatTask, NotInCombatException, CharDeadException
 from src.task.BaseWWTask import RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
+from src.task.account.DailyProgress import waveplate_budget
 
 logger = Logger.get_logger(__name__)
 
@@ -58,21 +59,28 @@ class DomainTask(WWOneTimeTask, BaseCombatTask):
         self.realm_entry_at_heal_point = False
         while True:
             current, _, total = self.open_F2_book_and_get_stamina()
+            journal = waveplate_budget()
+            if journal and journal.limit is not None:
+                if current < 0:
+                    raise ValueError(self.tr('Waveplate balance could not be verified.'))
+                total = min(current, journal.limit - journal.spent)
             if total < self.stamina_once or total < must_use or (must_use == 0 and current < self.stamina_once):
                 self.log_info(self.tr('not enough stamina'), notify=True)
                 self.back()
-                return
+                return False
             teleport_into_domain_once()
             self.sleep(1)
             finished, must_use = self.farm_in_domain(must_use=must_use)
             if finished:
-                return
+                return True
             recovery_retries += 1
             if recovery_retries >= max_recovery_retries:
                 self.log_info(self.tr('farm_domain: exceeded recovery retries ({max_recovery_retries}), stop farming').format(max_recovery_retries=max_recovery_retries),
                               notify=True)
                 self.make_sure_in_world()
-                return
+                if journal:
+                    raise RuntimeError(self.tr('Challenge recovery attempts exhausted.'))
+                return False
             if self.realm_entry_at_heal_point:
                 self.log_info(self.tr('farm_domain: death recovered, re-enter from F2 book'))
             self.sleep(1)

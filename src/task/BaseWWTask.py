@@ -13,10 +13,11 @@ import cv2
 
 from src.Labels import Labels
 from src.scene.WWScene import WWScene
+from src.task.account.DailyProgress import mark_consumption, waveplate_budget
 
 logger = Logger.get_logger(__name__)
-number_re = re.compile(r'(\d+)')
-stamina_re = re.compile(r'(\d+)/(\d+)')
+number_re = re.compile(r'^\s*(\d+)\s*$')
+stamina_re = re.compile(r'^\s*(\d{1,4})\s*[/／]\s*240\s*[+＋]?\s*$')
 LOGIN_TEXTS = ["登录", re.compile('Log|点击连接|Click to Connect', re.IGNORECASE), '登入']
 CONNECT_TEXT = re.compile(r'點擊連線|點擊連接|点击连接|Click\s+to\s+Connect', re.IGNORECASE)
 LOGIN_CLICK_SETTLE_TIME = 4  # seconds; keep below AutoLoginTask trigger_interval (5) so triggers don't overlap
@@ -36,6 +37,9 @@ WIDE_MODE_UI_SCALE = 0.75
 # 编队界面的判据。team_close 是可交互按钮, 鼠标悬停时会放大变形, 匹配分数掉到 0.62;
 # team_start_challenge 在同一帧不随悬停变化, 且下一步本来就要点它。
 TEAM_SCREEN_FEATURES = ('team_start_challenge', 'team_close')
+BOOK_SCROLL_X = 0.973
+BOOK_SCROLL_BOTTOM = 0.8806
+BOOK_VISIBLE_ROWS = 4
 
 
 class BaseWWTask(BaseTask):
@@ -369,7 +373,7 @@ class BaseWWTask(BaseTask):
                              key=key)
 
     def check_for_monthly_card(self):
-        if self.should_check_monthly_card():
+        if not getattr(self, 'in_sleep_check', False) and self.should_check_monthly_card():
             start = time.time()
             logger.info(f'check_for_monthly_card start check')
             if self.in_combat():
@@ -386,13 +390,13 @@ class BaseWWTask(BaseTask):
     def in_realm(self):
         return not bool(getattr(self, 'treat_as_not_in_realm', False)) and self.find_one('illusive_realm_exit',
                                                                                          threshold=0.7,
-                                                                                         frame_processor=convert_bw) and self.in_team() and not self.find_one(
+                                                                                         frame_processor=convert_bw) and self.in_team()[0] and not self.find_one(
             'world_earth_icon', threshold=0.55,
             frame_processor=convert_bw)
 
     def in_world(self):
         return self.find_one('world_earth_icon', threshold=0.55,
-                             frame_processor=convert_bw) and self.in_team() and not self.find_one('illusive_realm_exit',
+                             frame_processor=convert_bw) and self.in_team()[0] and not self.find_one('illusive_realm_exit',
                                                                                                   threshold=0.7,
                                                                                                   frame_processor=convert_bw)
 
@@ -424,13 +428,19 @@ class BaseWWTask(BaseTask):
         if not boxes:
             self.screenshot('stamina_error')
             return -1, -1, -1
-        current = 0
+        journal = waveplate_budget()
+        # Other counters (30/30 and 0/6000) share the same row with Waveplates.
+        readings = [(box, int(m[1])) for box in boxes if (m := stamina_re.fullmatch(box.name))]
+        if len(readings) != 1:
+            if journal:
+                raise ValueError(self.tr('Waveplate balance could not be verified.'))
+            return -1, -1, -1
+        balance, current = readings[0]
         back_up = 0
-        for box in boxes:
-            if match := stamina_re.search(box.name):
-                current = int(match.group(1))
-            elif match := number_re.search(box.name):
-                back_up = int(match.group(1))
+        if not journal or journal.limit is None:
+            reserves = [box for box in boxes if box.x < balance.x and number_re.fullmatch(box.name)]
+            if reserves:
+                back_up = int(max(reserves, key=lambda b: b.x).name)
         self.info_set('current_stamina', current)
         self.info_set('back_up_stamina', back_up)
         return current, back_up, current + back_up
@@ -438,6 +448,11 @@ class BaseWWTask(BaseTask):
     def use_stamina(self, once=60, must_use=0):
         self.sleep(1)
         current, back_up, total = self.get_stamina()
+        journal = waveplate_budget()
+        if journal and journal.limit is not None:
+            return self._claim_budgeted_reward(journal, current, once)
+        if current < 0 or (journal and total < once):
+            raise ValueError(self.tr('Waveplate balance could not be verified.'))
         if current >= once * 2:
             used = once * 2
             use_double = True
@@ -450,6 +465,7 @@ class BaseWWTask(BaseTask):
             used = once
             use_double = False
             logger.info(f"使用单倍体力")
+        mark_consumption()
         if use_double:
             btn = self.click_dialog_right_button()
         else:
@@ -473,6 +489,25 @@ class BaseWWTask(BaseTask):
         else:
             can_continue = True
         return can_continue, used
+
+    def _claim_budgeted_reward(self, journal, current, once):
+        remaining = journal.limit - journal.spent
+        self.next_frame()
+        if (min(remaining, current) < once or self.get_stamina()[0] != current
+                or not self.has_claim_stamina()):
+            raise ValueError(self.tr('Waveplate balance or reward dialog could not be verified.'))
+        used = once * (2 if min(remaining, current) >= 2 * once else 1)
+        mark_consumption()
+        if used == once:
+            self.click_dialog_left_button()
+        else:
+            self.click_dialog_right_button()
+        # Never confirm a top-up, even if the balance changed while the dialog was open.
+        if not self.wait_ocr(.50, .77, .84, .93, match=RECHALLENGE_TEXT, time_out=12,
+                             raise_if_not_found=False):
+            raise ValueError(self.tr('Claim result not confirmed. Stopped. Check the rewards before running again.'))
+        journal.spent += used
+        return min(remaining, current) - used >= once, used
 
     def send_key_and_wait_f(self, direction, raise_if_not_found, time_out, running=False, target_text=None,
                             check_combat=False):
@@ -1201,6 +1236,52 @@ class BaseWWTask(BaseTask):
         self.draw_boxes(boxes=bar, color="red")
         return bar.y / self.height
 
+    def _book_proceed_buttons(self, frame=None):
+        buttons = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861),
+                                    threshold=0.8, frame=frame)
+        return sorted(buttons, key=lambda button: button.y)
+
+    def _first_scroll_target(self, serial_number, scroll_y, item_h):
+        # The first scroll can leave row four at the bottom, or expose a row
+        # beyond the requested one. Track the last visible title across frames.
+        frame = self.frame
+        if frame is None:
+            return None
+        buttons = self._book_proceed_buttons(frame)
+        if len(buttons) < BOOK_VISIBLE_ROWS:
+            return None
+        centers = [b.y + b.height // 2 for b in buttons]
+        gaps = np.diff(centers)
+        pitch = float(np.median(gaps))
+        if pitch < frame.shape[0] * 0.08 or np.any(abs(gaps - pitch) > pitch * 0.2):
+            return None
+        if serial_number <= len(buttons):
+            return buttons[serial_number - 1]
+
+        height, width = frame.shape[:2]
+        left, right = int(width * 0.39), int(width * 0.68)
+        radius = int(pitch * 0.32)
+        anchor = centers[-1]
+        title = frame[anchor - radius:anchor + radius, left:right].copy()
+        for adjustment in (0, 0.55, 1.1):
+            self.click(BOOK_SCROLL_X, min(scroll_y + adjustment * item_h, BOOK_SCROLL_BOTTOM), after_sleep=1)
+            frame = self.frame
+            if frame is None or frame.shape[:2] != (height, width):
+                return None
+            top = int(height * 0.19)
+            strip = frame[top:anchor + radius, left:right]
+            scores = cv2.matchTemplate(strip, title, cv2.TM_CCOEFF_NORMED)[:, 0]
+            peak = int(scores.argmax())
+            other_rows = np.abs(np.arange(len(scores)) - peak) > pitch / 2
+            if scores[peak] < 0.8 or np.any(scores[other_rows] > scores[peak] - 0.05):
+                return None
+            expected = top + peak + radius + (serial_number - len(buttons)) * pitch
+            matches = [b for b in self._book_proceed_buttons(frame)
+                       if abs(b.y + b.height // 2 - expected) < pitch * 0.25]
+            if len(matches) == 1:
+                return matches[0]
+        return None
+
     def click_on_book_target(self, serial_number: int, total_number: int, structure: list[int] = None):
         def get_cross_count(structure, sn):
             current_sum = 0
@@ -1214,56 +1295,35 @@ class BaseWWTask(BaseTask):
             return cross_count
 
         self.sleep(0.5)
-        bar_bottom = 0.8806
-        bar_x = 0.9730
+        if not 1 <= serial_number <= total_number:
+            raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=total_number))
         header_h = 0.028  # calibrated header height (~40px @1440), replaces separator=0.01
-        cross_count = 0
-        container_max_rows = 4
-        target_index = -1
-
         bar_top = self._find_book_scroll_top()
-
-        if serial_number <= container_max_rows:
-            target_index = serial_number - 1
-        else:
-            calib_cross = get_cross_count(structure, serial_number) if structure else 0
-            calib_container_h = (bar_bottom - bar_top - (len(structure) - 1) * header_h) if structure else (
-                        bar_bottom - bar_top)
-            calib_item_h = calib_container_h / total_number if total_number else 0
-            calib_y = min(bar_top + calib_item_h * serial_number + calib_cross * header_h, bar_bottom)
-            to_click_y = calib_y
-            item_h = calib_item_h
-            self.click(bar_x, to_click_y, after_sleep=1)
-        btns = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861), threshold=0.8)
-        # adaptive retry: closed-loop correction for residual underscroll (found 3/4 with low max_y)
-        if not target_index > -1 and btns and len(btns) in (3, 4) and structure and serial_number > container_max_rows:
-            max_y = max(b.y / self.height for b in btns)
-            if max_y < 0.73:
-                retry_y = min(to_click_y + item_h * 0.55, bar_bottom) if 'item_h' in locals() and item_h else min(
-                    to_click_y + 0.018, bar_bottom)
-                self.click(bar_x, retry_y, after_sleep=1)
-                btns = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861),
-                                         threshold=0.8)
-        if not btns:
-            raise Exception(self.tr("can't find boss_proceed"))
-        if target_index > -1:
-            if target_index < len(btns):
-                target = btns[target_index]
-            else:
-                # Fallback: not enough visible rows, scroll with calibrated header
-                calib_cross2 = get_cross_count(structure, serial_number) if structure else 0
-                calib_h2 = (bar_bottom - bar_top - (len(structure) - 1) * header_h) if structure else (
-                            bar_bottom - bar_top)
-                calib_y2 = min(bar_top + (calib_h2 / total_number) * serial_number + calib_cross2 * header_h,
-                               bar_bottom) if total_number else bar_bottom
-                self.click(bar_x, calib_y2, after_sleep=1)
-                btns = self.find_feature('boss_proceed', box=self.box_of_screen(0.9113, 0.229, 0.9613, 0.861),
-                                         threshold=0.8)
-                if not btns:
-                    raise Exception(self.tr("can't find boss_proceed after scroll"))
-                target = max(btns, key=lambda box: box.y)
-        else:
-            target = max(btns, key=lambda box: box.y)
+        cross = get_cross_count(structure, serial_number) if structure else 0
+        headers = len(structure) - 1 if structure else 0
+        item_h = (BOOK_SCROLL_BOTTOM - bar_top - headers * header_h) / total_number
+        scroll_y = min(bar_top + item_h * serial_number + cross * header_h, BOOK_SCROLL_BOTTOM)
+        target = None
+        if serial_number <= BOOK_VISIBLE_ROWS:
+            buttons = self._book_proceed_buttons()
+            if serial_number <= len(buttons):
+                target = buttons[serial_number - 1]
+        # Only the first two off-screen rows in a continuous section have
+        # predictable spacing and overlap with the initial viewport.
+        elif serial_number <= BOOK_VISIBLE_ROWS + 2 and not cross:
+            target = self._first_scroll_target(serial_number, scroll_y, item_h)
+            if target is None:
+                raise Exception(self.tr("can't find boss_proceed after scroll"))
+        if target is None:
+            self.click(BOOK_SCROLL_X, scroll_y, after_sleep=1)
+            buttons = self._book_proceed_buttons()
+            if (serial_number > BOOK_VISIBLE_ROWS and structure and len(buttons) in (3, 4)
+                    and buttons[-1].y / self.height < 0.73):
+                self.click(BOOK_SCROLL_X, min(scroll_y + item_h * 0.55, BOOK_SCROLL_BOTTOM), after_sleep=1)
+                buttons = self._book_proceed_buttons()
+            if not buttons:
+                raise Exception(self.tr("can't find boss_proceed"))
+            target = buttons[-1]
         self.draw_boxes(boxes=target, color="red")
         self.click(target, after_sleep=1)
         feature = self.wait_feature(['fast_travel_custom', 'gray_teleport', 'remove_custom', *TEAM_SCREEN_FEATURES],
@@ -1328,6 +1388,10 @@ def calculate_angle_clockwise(box1, box2):
 
 lower_white = np.array([244, 244, 244], dtype=np.uint8)
 lower_white_none_inclusive = np.array([240, 240, 240], dtype=np.uint8)
+# 技能图标冷却时整体压暗, CD 数字从纯白降到约 137 灰度(半透明白)。
+# 近白阈值(240)会把它们和背景一起抹掉, 于是 CD 读成 0、技能被误判为可用而空按。
+# 120 既能取到这种灰白数字, 实测又不会把普通暗背景误判成文字。
+lower_dim_text = np.array([120, 120, 120], dtype=np.uint8)
 upper_white = np.array([255, 255, 255], dtype=np.uint8)
 black = np.array([0, 0, 0], dtype=np.uint8)
 
@@ -1342,6 +1406,19 @@ def isolate_white_text_to_black(cv_image):
         Black and white image (NumPy array), where matches are black.
     """
     match_mask = cv2.inRange(cv_image, black, lower_white_none_inclusive)
+    output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
+
+    return output_image
+
+
+def isolate_dim_text_to_black(cv_image):
+    """CD 数字处于"冷却暗态"时的前处理。
+
+    技能图标冷却时会被整体压暗, 数字化成约 137 灰度的半透明白;
+    近白阈值(240)会把它们和背景一起抹掉, 于是 CD 读成 0、技能被误判为可用。
+    这里把 >120 的像素当文字, 只用于近白阈值一个数字都读不到的情况。
+    """
+    match_mask = cv2.inRange(cv_image, black, lower_dim_text)
     output_image = cv2.cvtColor(match_mask, cv2.COLOR_GRAY2BGR)
 
     return output_image

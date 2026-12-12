@@ -86,13 +86,15 @@ def verify_asset(download, sha256):
             time.sleep(3)
 
 
-def publish(archive, version, token):
+def publish(archive, version, token, summaries=None):
     version_parts(version)
     if archive.name != f'xjtu-ww-{version}-windows-x64.zip':
         raise ValueError('The Windows ZIP filename must match the release tag.')
     with archive.open('rb') as stream:
         sha256 = hashlib.file_digest(stream, 'sha256').hexdigest()
     manifest = {'version': version, 'size': archive.stat().st_size, 'sha256': sha256}
+    if summaries:
+        manifest.update({key: summaries[key] for key in ('summary', 'summary_zh') if key in summaries})
 
     authorization = base64.b64encode(f'cnb:{token}'.encode()).decode()
     environment = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_COUNT': '1',
@@ -110,8 +112,10 @@ def publish(archive, version, token):
             if version_parts(current['version']) > version_parts(version):
                 print(f'CNB already advertises {current["version"]}; keep it as the latest version.')
                 return
-            if current['version'] == version and current != manifest:
-                raise ValueError('That CNB version already points to different bytes. Publish a new version tag.')
+            if current['version'] == version:
+                if any(current.get(key) != manifest[key] for key in ('size', 'sha256')):
+                    raise ValueError('That CNB version already points to different bytes. Publish a new version tag.')
+                manifest = current
 
         ref = f'refs/tags/{version}'
         tag = git('ls-remote', '--exit-code', 'origin', ref, check=False)
@@ -122,7 +126,7 @@ def publish(archive, version, token):
 
         publish_asset(archive, version, token)
         verify_asset(f'{CNB_DOWNLOADS}/{version}/{archive.name}', sha256)
-        text = json.dumps(manifest, indent=2) + '\n'
+        text = json.dumps(manifest, indent=2, ensure_ascii=False) + '\n'
         if manifest_file.is_file() and manifest_file.read_text(encoding='utf-8') == text:
             print(f'CNB {version} is already published and verified.')
             return
@@ -139,4 +143,5 @@ if __name__ == '__main__':
     parser.add_argument('--tag', required=True)
     parser.add_argument('archive', type=Path)
     args = parser.parse_args()
-    publish(args.archive, args.tag, os.environ['CNB_GH'])
+    from generate_release_notes import update_summaries
+    publish(args.archive, args.tag, os.environ['CNB_GH'], update_summaries(args.tag, Path(__file__).resolve().parents[2]))

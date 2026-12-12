@@ -9,7 +9,7 @@ from PyInstaller.utils.win32.versioninfo import (
 
 root = Path(SPECPATH)
 datas = [(str(root / name), name) for name in ('assets', 'icons', 'i18n', 'workshop_bundle')]
-datas += [(str(root / name), '.') for name in ('LICENSE.txt', 'README.md')]
+datas += [(str(root / name), '.') for name in ('LICENSE.txt', 'README.md', 'THIRD_PARTY_NOTICES.md')]
 char_sources = root / 'build' / 'char_sources'
 if not (char_sources / 'BaseChar.py').is_file():
     raise RuntimeError('Run .github/scripts/build_char_sources.py before compiling and stripping sources.')
@@ -25,7 +25,8 @@ if (root / 'config.cp312-win_amd64.pyd').is_file():
     datas.append((str(root / 'config.cp312-win_amd64.pyd'), '.'))
 hiddenimports = collect_submodules('src')
 # Imports inside compiled runtime modules are invisible to PyInstaller's Python analysis.
-hiddenimports += ['pythoncom', 'win32event', 'win32file', 'win32security', 'win32timezone',
+hiddenimports += ['contextvars', 'urllib.request', 'zipfile',
+                  'pythoncom', 'win32event', 'win32file', 'win32security', 'win32timezone',
                   'win32com.shell.shell', 'win32com.shell.shellcon']
 binaries = collect_dynamic_libs('openvino')
 for package in ('ok', 'onnxocr', 'opencc'):

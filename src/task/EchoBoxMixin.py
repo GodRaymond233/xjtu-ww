@@ -2,6 +2,7 @@ import re
 
 from ok import Box, PostMessageInteraction, TaskDisabledException
 from ok.device.interaction_methods.pynput import PynputInteraction
+from src.task.account.DailyProgress import mark_consumption
 
 
 class EchoBoxResultUncertain(RuntimeError):
@@ -235,6 +236,7 @@ class EchoBoxMixin:
         )
         self.wait_ocr(0.35, 0.53, 0.65, 0.59, match=quantity_pattern,
                       time_out=self.STEP_TIMEOUT, settle_time=0.2, raise_if_not_found=True)
+        mark_consumption()
         try:
             self.click_text('confirm', (0.60, 0.69, 0.79, 0.76))
             self.click_text('reward', (0.22, 0.85, 0.78, 0.93))

@@ -4,7 +4,7 @@ from unittest.mock import Mock, PropertyMock, call, patch
 
 from ok import Box
 from src.task.BaseCombatTask import NotInCombatException
-from src.task.CultivationTask import CultivationError, CultivationTask, MaterialGoal, MaterialRow
+from src.task.CultivationTask import CultivationError, CultivationTask, EchoRow, MaterialGoal, MaterialRow
 from src.task.DomainTask import DomainTask
 
 
@@ -267,6 +267,40 @@ class TestCultivationTask(unittest.TestCase):
 
         self.task.read_item_detail.assert_not_called()
 
+    def test_read_goals_skips_absent_skill_material_row_when_other_rows_visible(self):
+        rows = {
+            '共鸣者突破材料': MaterialRow(
+                '共鸣者突破材料', 0.27, [(Box(1460, 310, 56, 24), (29, 46))]),
+            '技能升级材料': None,
+        }
+        self.task.read_target_row = Mock(side_effect=lambda material_type: rows[material_type])
+        self.task.ocr = Mock(return_value=[
+            SimpleNamespace(name='共鸣者突破材料'),
+            SimpleNamespace(name='武器与技能素材'),
+        ])
+        self.task.read_item_detail = Mock(return_value=('突破甲', 29))
+
+        goals = self.task.read_goals()
+
+        self.assertEqual([('突破甲', 29, 46)], [(g.name, g.owned, g.required) for g in goals])
+
+    def test_read_goals_allows_missing_weekly_count_when_skill_materials_already_met(self):
+        rows = {
+            '共鸣者突破材料': MaterialRow(
+                '共鸣者突破材料', 0.32, [(Box(1460, 369, 56, 24), (3, 46))]),
+            '技能升级材料': MaterialRow(
+                '技能升级材料', 0.58, [(Box(1464, 669, 47, 21), (26, 26))], None),
+        }
+        self.task.read_target_row = Mock(side_effect=lambda material_type: rows[material_type])
+        self.task.read_item_detail = Mock(side_effect=lambda types: {
+            '共鸣者突破材料': ('突破甲', 3),
+            '技能升级材料': ('技能乙', 26),
+        }[types[0]])
+
+        goals = self.task.read_goals()
+
+        self.assertEqual([('突破甲', 43), ('技能乙', 0)], [(g.name, g.missing) for g in goals])
+
     def test_read_reward_inventory_rejects_other_material(self):
         self.task.goals = [MaterialGoal('甲', 0, 5, '共鸣者突破材料')]
         self.task.ocr = Mock(return_value=[
@@ -313,6 +347,22 @@ class TestCultivationTask(unittest.TestCase):
         self.assertAlmostEqual(0.522, rows['nightmare'].button.y / 1080, places=2)
         self.assertEqual((0, 36), (rows['nightmare'].defeated, rows['nightmare'].total))
         self.assertFalse(rows['nightmare'].done)
+
+    def test_nightmare_requires_same_cleared_row_after_combat(self):
+        self.task.ensure_main = Mock()
+        self.task.get_task_by_class = Mock()
+        row = EchoRow('nightmare', '受蚀地梦魇聚落', object(), 0, 36)
+        self.task.find_echo_row = Mock(return_value=EchoRow('nightmare', row.name, object()))
+        with self.assertRaises(CultivationError):
+            self.task.farm_nightmare_row()
+        self.task.get_task_by_class.assert_not_called()
+        for result in (None, EchoRow('nightmare', row.name, object(), 34, 36),
+                       EchoRow('nightmare', '三王峰梦魇聚落', object(), 36, 36)):
+            self.task.find_echo_row.side_effect = [row, result]
+            with self.assertRaises(CultivationError):
+                self.task.farm_nightmare_row()
+        self.task.find_echo_row.side_effect = [row, EchoRow('nightmare', row.name, object(), 36, 36)]
+        self.assertTrue(self.task.farm_nightmare_row())
 
     def test_completed_target_counts_as_cultivation_page(self):
         self.task.ocr = Mock(return_value=[SimpleNamespace(name='培养目标'),
@@ -380,14 +430,17 @@ class TestDailyCultivationTarget(unittest.TestCase):
         daily.support_tasks = ["Tacet Suppression", "Forgery Challenge", "Simulation Challenge", CULTIVATION_TARGET]
         cultivation = Mock()
         cultivation.nightmare_enabled.return_value = nightmare_enabled
+        cultivation.nest_result = nightmare_enabled
+        cultivation.tacet_spent = 0
         cultivation.farm_cultivation.return_value = 120
         tacet = Mock()
         nightmare = Mock()
         lookup = {CultivationTask: cultivation}
         daily.get_task_by_class = Mock(side_effect=lambda cls: lookup.get(cls) or (
             tacet if cls.__name__ == 'TacetTask' else nightmare))
-        for name in ('ensure_main', 'sleep', 'claim_daily', 'claim_mail', 'claim_battle_pass',
-                     'run_additional_tasks', 'log_info', 'log_debug', 'log_error', 'screenshot', 'run_task_by_class'):
+        for name in ('ensure_main', 'leave_realm_after_login', 'sleep', 'claim_daily', 'claim_mail',
+                     'claim_battle_pass', 'run_additional_tasks', 'log_info', 'log_debug', 'log_error',
+                     'screenshot', 'run_task_by_class'):
             setattr(daily, name, Mock())
         daily.open_daily = Mock(return_value=(used, ready))
         return daily, cultivation, tacet, nightmare
@@ -414,6 +467,18 @@ class TestDailyCultivationTarget(unittest.TestCase):
         self.run_daily(daily)
 
         cultivation.farm_cultivation.assert_called_once()
+        nightmare.run_capture_mode.assert_called_once_with()
+
+    def test_daily_pending_materials_and_missing_nest_are_not_already_satisfied(self):
+        from src.task.DailyTask import CULTIVATION_TARGET
+        from src.task.account.DailyProgress import FAILED
+
+        daily, cultivation, _, nightmare = self.make_daily()
+        cultivation.farm_cultivation.return_value = 0
+        cultivation.pending_materials.return_value = ['共鸣者突破材料']
+        cultivation.nest_result = False
+        self.run_daily(daily)
+        self.assertEqual(FAILED, daily.daily_steps[CULTIVATION_TARGET])
         nightmare.run_capture_mode.assert_called_once_with()
 
     def test_daily_continues_when_cultivation_fails(self):

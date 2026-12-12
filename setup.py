@@ -60,7 +60,7 @@ setuptools.setup(
     classifiers=[
         "Programming Language :: Python :: 3",
         "Intended Audience :: Developers",
-        "License :: OSI Approved :: MIT License",
+        "License :: OSI Approved :: GNU Affero General Public License v3",
         "Operating System :: Microsoft :: Windows",
     ],
     ext_modules=compiled,

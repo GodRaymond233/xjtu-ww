@@ -3,6 +3,7 @@ from ok.task.exceptions import WaitFailedException
 from src.task.BaseCombatTask import BaseCombatTask, CharRevivedException
 from src.task.BaseWWTask import RECHALLENGE_TEXT
 from src.task.WWOneTimeTask import WWOneTimeTask
+from src.task.account.DailyProgress import waveplate_budget
 from src.task.task_icons import task_icon
 
 logger = Logger.get_logger(__name__)
@@ -80,6 +81,11 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
             else:
                 open_entry()
                 current, back_up, total = self.get_stamina()
+            journal = waveplate_budget()
+            if journal and journal.limit is not None:
+                if current < 0:
+                    raise ValueError(self.tr('Waveplate balance could not be verified.'))
+                total = min(current, journal.limit - journal.spent)
             if total < self.stamina_once:
                 self.not_enough_stamina()
                 return stamina_spent
@@ -100,6 +106,8 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
                     if recovery_retries >= max_recovery_retries:
                         self.log_info(self.tr('farm_tacet: exceeded recovery retries ({max_recovery_retries}), stop farming').format(max_recovery_retries=max_recovery_retries),
                                       notify=True)
+                        if journal:
+                            raise RuntimeError(self.tr('Challenge recovery attempts exhausted.'))
                         return stamina_spent
                     self.log_info(self.tr('farm_tacet: death recovered, re-enter from F2 book'))
                     self.realm_entry_at_heal_point = True  # 恢复后站在信标上, 从 F2 直接进本
@@ -152,6 +160,6 @@ class TacetTask(WWOneTimeTask, BaseCombatTask):
 
     def teleport_to_tacet(self, index):
         self.info_set('Teleport to Tacet Suppression', index)
-        if index >= self.total_number:
+        if not 0 <= index < self.total_number:
             raise IndexError(self.tr('Index out of range, max is {total_number}').format(total_number=self.total_number))
         return self.click_on_book_target(index + 1, self.total_number, self.structure)

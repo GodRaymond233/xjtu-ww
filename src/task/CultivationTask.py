@@ -8,6 +8,7 @@ from src.task.BaseCombatTask import NotInCombatException
 from src.task.DomainTask import DomainTask
 from src.task.NightmareNestTask import NestTarget, NightmareNestTask
 from src.task.TacetTask import TacetTask
+from src.task.account.DailyProgress import MET, mark_consumption
 from src.task.task_icons import task_icon
 
 
@@ -53,7 +54,7 @@ class EchoRow:
 
     @property
     def done(self):
-        return self.total is not None and self.defeated >= self.total
+        return self.total is not None and self.total > 0 and self.defeated == self.total
 
 
 class CultivationError(RuntimeError):
@@ -109,6 +110,8 @@ class CultivationTask(DomainTask):
         self._combat_deadline = 0
         self._material_claims = 0
         self.goals = []
+        self.nest_result = False
+        self.tacet_spent = 0
 
     def enabled_materials(self):
         return [material_type for material_type in self.MATERIALS
@@ -193,6 +196,8 @@ class CultivationTask(DomainTask):
         self.info_set('current_stamina', stamina)
         return stamina
 
+    KNOWN_ROW_LABELS = ('共鸣者突破材料', '技能升级材料', '武器与技能素材', '突破材料')
+
     def read_target_row(self, material_type):
         labels = [b for b in self.ocr(0.36, 0.18, 0.64, 0.75)
                   if compact_text(b.name) == material_type]
@@ -212,6 +217,10 @@ class CultivationTask(DomainTask):
         if not quantities:
             return None
         return MaterialRow(material_type, y, quantities, weekly_left)
+
+    def is_target_row_absent(self, material_type):
+        texts = {compact_text(b.name) for b in self.ocr(0.36, 0.18, 0.64, 0.75)}
+        return material_type not in texts and bool(texts & set(self.KNOWN_ROW_LABELS))
 
     def read_item_detail(self, material_types):
         if isinstance(material_types, str):
@@ -244,17 +253,21 @@ class CultivationTask(DomainTask):
             def read_row(material_type=material_type):
                 row = self.read_target_row(material_type)
                 if row is None:
-                    return None
+                    return 'absent' if self.is_target_row_absent(material_type) else None
                 return (tuple(v for _, v in row.quantities), row.weekly_left)
 
             expected = self.read_stable(
                 read_row, self.tr('{material} quantities').format(material=self.material_label(material_type)))
+            if expected == 'absent':
+                self.log_info(f'{self.material_label(material_type)} row is absent on the cultivation page; skipped')
+                continue
             row = self.read_target_row(material_type)
             if row is None or (tuple(v for _, v in row.quantities), row.weekly_left) != expected:
                 raise CultivationError(
                     self.tr('{material} quantities changed. Stopped. Run the task again.').format(
                         material=self.material_label(material_type)))
-            if material_type == self.WEEKLY_MATERIAL and row.weekly_left is None:
+            needs_weekly = any(owned < required for _, (owned, required) in row.quantities)
+            if material_type == self.WEEKLY_MATERIAL and needs_weekly and row.weekly_left is None:
                 raise CultivationError(
                     self.tr('Weekly claims left for Skill Materials not recognized. Stopped. Check the cultivation target.'))
             rows.append(row)
@@ -388,6 +401,7 @@ class CultivationTask(DomainTask):
         if before < self.COST:
             self.send_key('esc', after_sleep=0.5)
             raise CultivationError(self.tr('Waveplates below {cost}. Claim cancelled.').format(cost=self.COST))
+        mark_consumption()
         self.confirm_single_claim()
         # 确认后只等待领取结果，避免延迟到账时重复扣费。
         if not self.wait_until(self.result_buttons, time_out=15):
@@ -547,14 +561,14 @@ class CultivationTask(DomainTask):
                 continue
             cy = label.center()[1]
             near = [b for b in buttons if abs(b.center()[1] - cy) < self.height * 0.06]
-            if not near:
+            if len(near) != 1:
                 continue
-            row = EchoRow(kind, text, min(near, key=lambda b: abs(b.center()[1] - cy)))
+            row = EchoRow(kind, text, near[0])
             if kind == 'nightmare':
-                for box in right:
-                    if 0 < box.y - label.y < self.height * 0.08:
-                        if match := self.DEFEATED_PATTERN.search(compact_text(box.name)):
-                            row.defeated, row.total = int(match[1]), int(match[2])
+                counts = [m for box in right if 0 < box.y - label.y < self.height * 0.08
+                          if (m := self.DEFEATED_PATTERN.search(compact_text(box.name)))]
+                if len(counts) == 1:
+                    row.defeated, row.total = map(int, counts[0].groups())
             rows.append(row)
         return rows
 
@@ -584,10 +598,12 @@ class CultivationTask(DomainTask):
         if row is None:
             self.log_info(self.tr('No echo set Nightmare Nest on the cultivation page'))
             return False
+        if row.total is None or row.defeated is None or not 0 <= row.defeated <= row.total or not row.total:
+            raise CultivationError(self.tr('Could not verify the selected nests: {names}').format(names=row.name))
         if row.done:
             self.log_info(self.tr('{name} already cleared ({defeated}/{total})').format(
                 name=row.name, defeated=row.defeated, total=row.total))
-            return False
+            return MET
         self.log_info(self.tr('Farm echo set Nightmare Nest {name} ({defeated}/{total})').format(
             name=row.name, defeated=row.defeated, total=row.total))
         nightmare = self.get_task_by_class(NightmareNestTask)
@@ -599,6 +615,8 @@ class CultivationTask(DomainTask):
         if after is not None and after.total is not None:
             self.info_set(self.tr('Nightmare Nest'), f'{after.defeated}/{after.total}')
         self.ensure_main(time_out=30)
+        if after is None or after.name != row.name or after.total != row.total or not after.done:
+            raise CultivationError(self.tr('Could not verify the selected nests: {names}').format(names=row.name))
         return True
 
     def farm_tacet_row(self, daily=False, used_stamina=0):
@@ -649,6 +667,8 @@ class CultivationTask(DomainTask):
         """
         self._combat_deadline = 0
         self.goals = []
+        self.nest_result = False
+        self.tacet_spent = 0
         try:
             if self.game_lang != 'zh_CN' or abs(self.width / self.height - 16 / 9) > 0.01:
                 raise CultivationError(
@@ -658,13 +678,14 @@ class CultivationTask(DomainTask):
                 self.info_set(self.tr('Stop Reason'), self.tr('No material row enabled'))
                 return 0
             if self.nightmare_enabled():
-                self.farm_nightmare_row()
+                self.nest_result = self.farm_nightmare_row()
             spent = 0
             if self.enabled_materials():
                 spent += self.farm_materials(daily=daily)
             # Tacet only gets Waveplates once no material row can use them.
             if self.tacet_enabled() and not self.pending_materials():
-                spent += self.farm_tacet_row(daily=daily, used_stamina=used_stamina + spent)
+                self.tacet_spent = self.farm_tacet_row(daily=daily, used_stamina=used_stamina + spent)
+                spent += self.tacet_spent
             return spent
         except TaskDisabledException:
             raise

@@ -2,6 +2,7 @@ import re
 
 from src.Labels import Labels
 from src.task.BaseWWTask import BaseWWTask
+from src.task.account.DailyProgress import MET, mark_consumption
 from src.task.task_icons import task_icon
 
 FULL_BATCH_PATTERN = re.compile(r"100\s*/\s*100")
@@ -22,6 +23,7 @@ class MergeEchoTask(BaseWWTask):
         self.notify_if_not_enough = True
 
     def run(self):
+        self.daily_result = False
         self.ensure_main()
         hotkey = self.key_config.get("Bag Key", "b")
         self.send_key(hotkey)
@@ -49,9 +51,11 @@ class MergeEchoTask(BaseWWTask):
                     notify=True,
                 )
             self.ensure_main()
+            self.daily_result = MET
             return
 
         self.merge_echoes()
+        self.daily_result = True
 
     def has_discard_merge_dialog(self):
         return bool(self.find_one([
@@ -88,6 +92,7 @@ class MergeEchoTask(BaseWWTask):
             self.log_info(self.tr('All full batches of discarded Echoes have been merged.'))
             return False
 
+        mark_consumption()
         self.click_relative(0.782, 0.910)
         self.wait_click_skip_dialog_confirm()
         self.sleep(3)

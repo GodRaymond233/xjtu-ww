@@ -75,6 +75,15 @@ class TestOneTimeCombatRestart(unittest.TestCase):
         self.task.sleep.assert_called_with(0.5)
         self.task.do_run.assert_called_once()
 
+    def test_stopping_nested_farm_interrupts_the_parent(self):
+        self.executor.current_task = WWOneTimeTask()
+        self.task.do_run = Mock(side_effect=TaskDisabledException())
+        self.task.handle_claim_button = Mock()
+        with self.assertRaises(TaskDisabledException):
+            self.task.run()
+        self.task.handle_claim_button.assert_not_called()
+        self.assertFalse(self.task.daily_result)
+
     def test_noncombat_task_keeps_normal_startup(self):
         task = GardenTask(self.executor, None)
         task.sleep = Mock()

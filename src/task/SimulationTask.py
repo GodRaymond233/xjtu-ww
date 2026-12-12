@@ -44,7 +44,7 @@ class SimulationTask(DomainTask):
         def teleport_once():
             self.teleport_into_domain(selection)
 
-        self.farm_domain_with_recovery_loop(must_use, teleport_once)
+        return self.farm_domain_with_recovery_loop(must_use, teleport_once)
 
     def teleport_into_domain(self, selection):
         self.open_boss_book('moni')

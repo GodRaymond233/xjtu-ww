@@ -16,10 +16,12 @@ from ok.ui.qt.kit.feedback import show_toast
 from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.kit.switch import Switch
 from ok.ui.qt.tasks.config_form import ConfigForm
+from ok.ui.qt.tasks.config_editors import config_editor
 from ok.ui.qt.shell.run_bar import format_elapsed
 from ok.ui.qt.widget.CustomTab import CustomTab
 from ok.ui.qt.widget.UpdateConfigWidgetItem import value_to_string
 from src.task.MultiAccountConfigTask import MultiAccountConfigTask
+from src.task.NestSelection import PICK_NESTS, select_nests
 from src.task.account.MultiAccountConfigStore import (
     MultiAccountConfigStore, collect_available_tasks, display_account, task_reference,
 )
@@ -77,6 +79,21 @@ class AccountConfigContent(ConfigForm):
         self.owner = owner
         super().__init__(task, config, task.default_config,
                          task.config_description, task.config_type, owner)
+
+    def _create_config_widget(self, key, value):
+        # Bind buttons to the card's draft. The live task has a separate persistent config.
+        if key == PICK_NESTS:
+            def action():
+                select_nests(self.task, self.config)
+        elif key == 'Daily results':
+            from src.gui.DailyDialogs import show_daily_results
+
+            def action():
+                show_daily_results(self.task, self.owner.account_edit.text())
+        else:
+            return super()._create_config_widget(key, value)
+        types = {key: {**self.config_type[key], 'callback': action}}
+        return config_editor(types, self.config_description, self.config, key, value, self.task)
 
     def _adjust_config_content_size(self):
         super()._adjust_config_content_size()

@@ -2454,3 +2454,521 @@ msgstr ""
 #: src/task/DailyTask.py
 msgid "Cultivation Target requires Simplified Chinese; farming Tacet Suppression instead."
 msgstr "育成目標は簡体字中国語のみ対応しています。代わりに無音区を周回します。"
+
+msgid "Any slot"
+msgstr "配置自由"
+
+msgid "Any weapon"
+msgstr "武器指定なし"
+
+msgid "Energy Regen"
+msgstr "共鳴効率"
+
+msgid "Signature"
+msgstr "モチーフ武器"
+
+msgid "Unspecified"
+msgstr "記載なし"
+
+msgid "Tower"
+msgstr "深塔"
+
+msgid "Matrix"
+msgstr "マトリクス"
+
+msgid "Wastes"
+msgstr "海墟"
+
+msgid "4C farming"
+msgstr "4コスト周回"
+
+msgid "General"
+msgstr "汎用"
+
+msgid "Spectro"
+msgstr "回折"
+
+msgid "Aero"
+msgstr "気動"
+
+msgid "Havoc"
+msgstr "消滅"
+
+msgid "Electro"
+msgstr "電導"
+
+msgid "All scenes"
+msgstr "全コンテンツ"
+
+msgid "Apply rotation"
+msgstr "ローテーションを適用"
+
+msgid "Author sample · not minimum requirements"
+msgstr "作者の構成例（必須条件ではありません）"
+
+msgid "Author sample · select scenes to include it"
+msgstr "構成例を含めるには対象コンテンツを選択"
+
+msgid "Bundled"
+msgstr "同梱"
+
+msgid "Cached"
+msgstr "保存済み"
+
+msgid "Locally edited"
+msgstr "ローカルで編集済み"
+
+msgid "Selected"
+msgstr "選択中"
+
+msgid "Update available"
+msgstr "更新あり"
+
+msgid "Delete rotation"
+msgstr "ローテーションを削除"
+
+msgid "Each slot must be unique."
+msgstr "各キャラに別の位置を指定してください。"
+
+msgid "Refresh failed. Your previous catalog is still available."
+msgstr "更新に失敗しました。前回の一覧を使用できます。"
+
+msgid "Refresh online"
+msgstr "オンライン更新"
+
+msgid "Saved · pending reload"
+msgstr "保存済み · 実行終了後に反映"
+
+msgid "Scene"
+msgstr "コンテンツ"
+
+msgid "Slot order differs from the last detected team"
+msgstr "前回認識した編成と順序が異なります"
+
+msgid "Status"
+msgstr "状態"
+
+msgid ""
+"The current rotation will be kept. Import scripts only from trusted authors."
+msgstr "現在のローテーションは保存されます。信頼できる作者のスクリプトのみ取り込んでください。"
+
+msgid "Workshop verified and updated."
+msgstr "工房の検証と更新が完了しました。"
+
+msgid "Slot"
+msgstr "位置"
+
+msgid "Chain"
+msgstr "共鳴チェーン"
+
+msgid "Weapon"
+msgstr "武器"
+
+msgid "Rank"
+msgstr "ランク"
+
+msgid "View changes"
+msgstr "変更内容を見る"
+
+msgid "Combat review"
+msgstr "戦闘振り返り"
+
+msgid "Add the displayed image to the ZIP"
+msgstr "表示中の画像をZIPに追加"
+
+msgid "Clear history"
+msgstr "記録を消去"
+
+msgid "Compare fights"
+msgstr "戦闘を比較"
+
+msgid "Compare with…"
+msgstr "比較する戦闘を選択…"
+
+msgid "Event preview"
+msgstr "イベント一覧"
+
+msgid "Export selected fight"
+msgstr "選択した戦闘を出力"
+
+msgid "First difference"
+msgstr "最初の差異"
+
+msgid "Include timer and skills preview"
+msgstr "タイマーとスキル欄を記録"
+
+msgid "Intro"
+msgstr "変奏"
+
+msgid ""
+"Keeps the last 20 fights in memory. No automatic uploads. Times include "
+"animations and pauses."
+msgstr "直近20戦をメモリに保持します。自動送信なし。時間には演出と一時停止を含みます。"
+
+msgid "Live combat"
+msgstr "現在の戦闘"
+
+msgid "Longest input gap {gap}s · retargets {count}"
+msgstr "最長操作間隔 {gap}秒 · 再ロック {count}回"
+
+msgid "No action difference or switch delay of 0.25 s or more"
+msgstr "行動順が同じで、交代時間の差はすべて0.25秒未満です"
+
+msgid "No recorded fights"
+msgstr "記録なし"
+
+msgid "Record combat events this session"
+msgstr "今回の戦闘を記録"
+
+msgid "Saved"
+msgstr "保存しました"
+
+msgid "Switches {done}/{requested} · slowest {delay}"
+msgstr "交代 {done}/{requested} · 最長 {delay}"
+
+msgid "Team not confirmed"
+msgstr "編成未確認"
+
+msgid ""
+"The ZIP contains the selected events and metrics. Names of accounts, paths, "
+"scripts and other fights are excluded."
+msgstr "ZIPには選択した戦闘のイベントと統計を含めます。アカウント名、パス、スクリプト、他の戦闘は含みません。"
+
+msgid "The event list was truncated."
+msgstr "イベント数が上限に達しました。"
+
+msgid "Waiting for combat"
+msgstr "戦闘待機中"
+
+msgid "On field"
+msgstr "出場中"
+
+msgid "Switch confirmed"
+msgstr "交代完了"
+
+msgid "Switch requested"
+msgstr "交代要求"
+
+msgid "Switch decision"
+msgstr "交代理由"
+
+msgid "Resonance"
+msgstr "共鳴スキル"
+
+msgid "Liberation"
+msgstr "共鳴解放"
+
+msgid "Attack"
+msgstr "通常攻撃"
+
+msgid "Hold"
+msgstr "長押し"
+
+msgid "Concerto"
+msgstr "協奏エネルギー"
+
+msgid "Cooldowns"
+msgstr "クールタイム"
+
+msgid "Rotation timeout"
+msgstr "出場時間超過"
+
+msgid "Retarget"
+msgstr "再ロック"
+
+msgid "End"
+msgstr "戦闘終了"
+
+msgid "Built in"
+msgstr "内蔵コード"
+
+msgid "Imported"
+msgstr "取り込み済み"
+
+msgid "Loading failed · using built-in code"
+msgstr "読み込み失敗 · 内蔵コードを使用"
+
+msgid "Ended"
+msgstr "終了"
+
+msgid "Interrupted"
+msgstr "中断"
+
+msgid "Team changed"
+msgstr "編成変更"
+
+msgid "Cancelled"
+msgstr "キャンセル済み"
+
+msgid "Character down"
+msgstr "戦闘不能"
+
+msgid "Time"
+msgstr "時間"
+
+msgid "Character"
+msgstr "キャラ"
+
+msgid "Event"
+msgstr "イベント"
+
+msgid "Details"
+msgstr "詳細"
+
+msgid "Rotation"
+msgstr "ローテーション"
+
+msgid "Healer available first"
+msgstr "ヒーラーが先に交代可能"
+
+msgid "No eligible switch"
+msgstr "交代先なし"
+
+msgid "Long time off field"
+msgstr "長時間待機"
+
+msgid "Intro by role priority"
+msgstr "ロール順で変奏"
+
+msgid "Support switch limit reached"
+msgstr "サポート連続交代の上限"
+
+msgid "Shortest remaining support buff"
+msgstr "効果が先に切れるサポート"
+
+msgid "Buffs active, return to main DPS"
+msgstr "強化中のためメイン火力に戻す"
+
+msgid "Role priority"
+msgstr "ロール優先順"
+
+msgid "Priority {value}"
+msgstr "優先度 {value}"
+
+msgid "Intro to apply buff"
+msgstr "変奏で強化"
+
+msgid "Apply buff"
+msgstr "強化を付与"
+
+msgid "Manual challenge start"
+msgstr "Fキーで手動開始"
+
+msgid ""
+"Wait for the challenge marker and interaction prompt to disappear together."
+msgstr "挑戦マーカーと操作表示が同時に消えるまで待ちます。"
+
+msgid "Clear selection"
+msgstr "選択を解除"
+
+msgid "Current session"
+msgstr "今回の実行"
+
+msgid "Daily results"
+msgstr "デイリー結果"
+
+msgid "Result"
+msgstr "結果"
+
+msgid "Step"
+msgstr "項目"
+
+msgid ""
+"Only failed steps can be retried. Check unconfirmed actions in the game."
+msgstr "失敗した項目のみ再実行できます。未確認の操作はゲーム内で確認してください。"
+
+msgid "No daily results yet."
+msgstr "デイリーの記録はありません。"
+
+msgid "Endgame"
+msgstr "エンドコンテンツ"
+
+msgid ""
+"Planning works offline. Formation and challenges require Simplified Chinese "
+"and 16:9. Rehearsal is on by default."
+msgstr "オフライン編成対応。自動編成と挑戦には簡体字中国語と16:9が必要です。初期設定は編成のみです。"
+
+msgid "Endgame requires Simplified Chinese and 16:9."
+msgstr "自動実行には簡体字中国語と16:9が必要です。"
+
+msgid "End State Matrix"
+msgstr "終焉マトリクス"
+
+msgid "Tower of Adversity"
+msgstr "逆境深塔"
+
+msgid "Whimpering Wastes"
+msgstr "冥歌海墟"
+
+msgid "Invalid nest selection. Select the locations again."
+msgstr "無効な巣です。場所を選び直してください。"
+
+msgid "Selected nests"
+msgstr "選択した巣"
+
+msgid "Nest locations"
+msgstr "巣の場所"
+
+msgid "Select nests"
+msgstr "巣を選ぶ"
+
+msgid "Mengzhou"
+msgstr "夢州"
+
+msgid "Lahai-Roi"
+msgstr "ラハイロイ"
+
+msgid "Simulacrum Nexus"
+msgstr "夢枢天羅"
+
+msgid "Southern Yuan Hills"
+msgstr "落淵南丘"
+
+msgid "Starblind Crashsite"
+msgstr "盲望の崩落地"
+
+msgid "Rebirth Uplands"
+msgstr "再生の丘陵"
+
+msgid "Stagnant Run"
+msgstr "停滞の川"
+
+msgid "Honami City"
+msgstr "穂波市"
+
+msgid "Three Heroes' Crest"
+msgstr "三王峰"
+
+msgid "Tideline Verge"
+msgstr "潮痕の岩浜"
+
+msgid "The Wastelands"
+msgstr "侵蝕地"
+
+msgid "Fallen Grave"
+msgstr "千歿の沈島"
+
+msgid ""
+"Specific locations take priority over categories. Leave empty to use the "
+"task settings."
+msgstr "場所の指定を種類より優先します。空欄ならタスク設定を使います。"
+
+msgid "Could not verify the open world. Remaining steps stopped."
+msgstr "フィールドへの復帰を確認できないため、残りの処理を停止しました。"
+
+msgid "Daily reset detected. Start a new daily run."
+msgstr "デイリーが更新されました。最初から実行してください。"
+
+msgid "Daily step failed"
+msgstr "デイリー項目が失敗"
+
+msgid "No verified daily record for this account."
+msgstr "このアカウントには確認済みの記録がありません。"
+
+msgid "The account, reset day or daily settings changed. Retry cancelled."
+msgstr "アカウント、日付または設定が変わったため再実行を中止しました。"
+
+msgid "Retry failed steps only"
+msgstr "失敗項目のみ再実行"
+
+msgid "Allocate Waveplates by runs"
+msgstr "回数で結晶波長板を配分"
+
+msgid "Remaining Waveplates"
+msgstr "余りの使い道"
+
+msgid "Keep remaining Waveplates"
+msgstr "余りを残す"
+
+msgid "Already satisfied"
+msgstr "達成済み"
+
+msgid "Not run"
+msgstr "未実行"
+
+msgid "Failed"
+msgstr "失敗"
+
+msgid "Needs verification"
+msgstr "要確認"
+
+msgid "Tacet runs"
+msgstr "無音区の回数"
+
+msgid "Forgery runs"
+msgstr "凝素領域の回数"
+
+msgid "Simulation runs"
+msgstr "模擬訓練の回数"
+
+msgid "The recognized slot order differs from the endgame plan."
+msgstr "認識した配置順が編成案と異なります。"
+
+msgid "Recognized team does not match the endgame plan"
+msgstr "認識したチームが編成案と異なります。"
+
+msgid "Could not verify the endgame team"
+msgstr "編成を確認できませんでした。"
+
+msgid "Waveplate balance could not be verified."
+msgstr "結晶波長板の残量を確認できませんでした。"
+
+msgid "Waveplate balance or reward dialog could not be verified."
+msgstr "残量または報酬画面を確認できませんでした。"
+
+msgid "Account not verified. Results are available for this session only."
+msgstr "アカウント未確認のため、結果は今回のみ表示します。"
+
+msgid "Daily task incomplete"
+msgstr "未完了のデイリーあり"
+
+msgid "Invalid Waveplate target."
+msgstr "結晶波長板の使用先が無効です。"
+
+msgid "Run counts must be non-negative integers."
+msgstr "回数には0以上の整数を指定してください。"
+
+msgid ""
+"Only retry failed steps for the same account, settings and reset day (04:00 "
+"UTC+8). Unconfirmed actions are never retried. Turn off for the next full "
+"run."
+msgstr "同じアカウント、設定、当日分（UTC+8の4時更新）の失敗だけ再実行します。未確認の操作は除きます。通常実行時はオフにしてください。"
+
+msgid ""
+"When daily Waveplates are needed, run in order: Tacet (60), Forgery (40), "
+"Simulation (40). Only current Waveplates are used. A double claim counts as "
+"two runs."
+msgstr "必要な場合、無音区（60）、凝素領域（40）、模擬訓練（40）の順で実行します。予備は使わず、2倍受取は2回分です。"
+
+msgid "Run only after all specified counts are complete."
+msgstr "指定回数がすべて完了した後に実行します。"
+
+msgid "View results"
+msgstr "結果を見る"
+
+msgid "Challenge recovery attempts exhausted."
+msgstr "再開試行の上限に達しました。"
+
+msgid "Could not verify the selected nests: {names}"
+msgstr "選択した巣を確認できませんでした（{names}）"
+
+msgid "Nest location could not be confirmed. Skipping the second teleport."
+msgstr "巣を確認できず、再転送を見送りました。"
+
+msgid "claim daily"
+msgstr "デイリー報酬を受け取る"
+
+msgid "claim mail"
+msgstr "メールの添付品を受け取る"
+
+msgid "Farm Nightmare Nest for Daily Echo"
+msgstr "デイリー用の音骸をナイトメアの巣で入手"
+
+msgid "Lily"
+msgstr "リリィ"
+
+msgid "Qingxiao"
+msgstr "清宵"
+
+msgid "Suoming"
+msgstr "鎖暝"

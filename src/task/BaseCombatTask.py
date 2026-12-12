@@ -12,7 +12,9 @@ from src.char import BaseChar
 from src.char.BaseChar import SwitchPriority, dot_color  # noqa
 from src.char.CharFactory import apply_team_char_classes, get_char_by_pos
 from src.combat.CombatCheck import CombatCheck
-from src.task.BaseWWTask import isolate_white_text_to_black, binarize_for_matching
+from src.combat.Review import capture_name, reviews
+from src.combat.RotationGuard import RotationGuard, RotationInterrupted
+from src.task.BaseWWTask import isolate_white_text_to_black, isolate_dim_text_to_black, binarize_for_matching
 
 logger = Logger.get_logger(__name__)
 cd_regex = re.compile(r'\d{1,2}\.\d')
@@ -21,6 +23,10 @@ cd_regex = re.compile(r'\d{1,2}\.\d')
 class NotInCombatException(Exception):
     """未处于战斗状态异常。"""
     pass
+
+
+class TeamChangedException(NotInCombatException, RotationInterrupted):
+    """The party changed while a rotation was running."""
 
 
 class CharDeadException(NotInCombatException):
@@ -45,7 +51,7 @@ mismatched_names = {
 }
 
 
-class BaseCombatTask(CombatCheck):
+class BaseCombatTask(RotationGuard, CombatCheck):
     owns_switch_healer_config = False
     """基础战斗任务类，封装了游戏"鸣潮"中角色自动化操作的通用逻辑。"""
     CD_OCR_REFERENCE_ASPECT_RATIO = 16 / 9
@@ -81,6 +87,10 @@ class BaseCombatTask(CombatCheck):
         self.realm_entry_at_heal_point = False
 
     def reset_combat_state(self, reason='combat reset'):
+        reviews.finish(self, 'interrupted')
+        self._party_candidate = None
+        self._next_party_probe = 0
+        self._last_rotation_label = ''
         self.reset_to_false(reason)
         self.chars = [None, None, None]
         self.freeze_durations = []
@@ -169,8 +179,7 @@ class BaseCombatTask(CombatCheck):
         cds['liberation'] = 0
         cds['echo'] = 0
         cd_x = self._cd_ocr_relative_x
-        texts = self.ocr(cd_x(0.82), 0.86, cd_x(0.97), 0.93,
-                         frame_processor=isolate_white_text_to_black, match=cd_regex)
+        texts = self._cd_ocr_text(cd_x(0.82), 0.86, cd_x(0.97), 0.93)
         resonance_boundary = self.width_of_screen(cd_x(0.86))
         liberation_boundary = self.width_of_screen(cd_x(0.91))
         crossed_slots = set()
@@ -189,15 +198,48 @@ class BaseCombatTask(CombatCheck):
                 cds['liberation'] = cd
             else:
                 cds['echo'] = cd
+        slot_processor = (
+            isolate_dim_text_to_black
+            if getattr(self, '_cd_dim_text', False)
+            else isolate_white_text_to_black
+        )
         for slot_name, slot_x1, slot_x2 in self.CD_OCR_SLOTS:
             if slot_name not in crossed_slots:
                 continue
             slot_texts = self.ocr(cd_x(slot_x1), 0.86, cd_x(slot_x2), 0.93,
-                                  frame_processor=isolate_white_text_to_black, match=cd_regex)
+                                  frame_processor=slot_processor, match=cd_regex)
             if slot_texts:
                 cds[slot_name] = convert_cd(slot_texts[0])
         self.scene.cd_refreshed = True
+        if self.combat_review:
+            self.combat_review.record('cd', index, tuple(cds[k] or None for k in ('resonance', 'echo', 'liberation')))
         self.log_debug(f'cd refreshed: {cds} {time.time() - cds["time"]}')
+
+    def _cd_ocr_text(self, x1, y1, x2, y2):
+        """读取 CD 数字: 先按近白阈值, 一个数字都没有时再按暗态阈值补读。
+
+        技能图标冷却时会被整体压暗, CD 数字从纯白降到约 137 灰度(半透明白);
+        近白阈值(240)会把它们和背景一起抹掉, 于是 CD 读成 0、技能被误判为可用
+        而空按。命中暗态后记住状态, 稳态下每帧仍然只做一次 OCR。
+        """
+        dim = getattr(self, '_cd_dim_text', False)
+        if dim:
+            texts = self.ocr(x1, y1, x2, y2,
+                             frame_processor=isolate_dim_text_to_black, match=cd_regex)
+            if texts:
+                return texts
+            self._cd_dim_text = False
+            return self.ocr(x1, y1, x2, y2,
+                            frame_processor=isolate_white_text_to_black, match=cd_regex)
+        texts = self.ocr(x1, y1, x2, y2,
+                         frame_processor=isolate_white_text_to_black, match=cd_regex)
+        if texts:
+            return texts
+        dim_texts = self.ocr(x1, y1, x2, y2,
+                             frame_processor=isolate_dim_text_to_black, match=cd_regex)
+        if dim_texts:
+            self._cd_dim_text = True
+        return dim_texts
 
     def _cd_ocr_relative_x(self, x):
         """Translate a 16:9 HUD x-coordinate to the current screen width.
@@ -344,7 +386,7 @@ class BaseCombatTask(CombatCheck):
             exception_type (Exception, optional): 要抛出的异常类型。默认为 NotInCombatException。
         """
         exception_type = None
-        logger.error(message)
+        logger.info(message)
         if self.wait_feature('revive_confirm_hcenter_vcenter', threshold=0.8, time_out=2):
             self.log_info(self.tr('raise_not_in_combat char dead'))
             if self.reset_to_false(reason=message):
@@ -580,6 +622,7 @@ class BaseCombatTask(CombatCheck):
             wait_combat_time (int, optional): 等待进入战斗状态的超时时间 (秒)。默认为 200。
             raise_if_not_found (bool, optional): 如果未找到战斗状态是否抛出异常。默认为 True。
         """
+        result = True
         if wait_combat_time > 0:
             result = self.wait_combat(target=target, time_out=wait_combat_time, raise_if_not_found=raise_if_not_found)
         if self.switch_healer_enabled():
@@ -589,16 +632,20 @@ class BaseCombatTask(CombatCheck):
         try:
             while self.in_combat():
                 logger.debug(f'combat_once loop {self.chars}')
-                self.get_current_char().perform()
+                self.perform_current(self.get_current_char())
             revive_popup = 'revive_confirm_hcenter_vcenter'
             if self.find_one(revive_popup, threshold=0.8) and not self.in_team()[0]:
                 self.next_frame()
                 if self.find_one(revive_popup, threshold=0.8) and not self.in_team()[0]:
                     self.raise_not_in_combat('combat_once ended with revive popup')
-        except CharDeadException as e:
-            raise e
+        except CharDeadException:
+            reviews.finish(self, 'fallen')
+            raise
         except NotInCombatException as e:
             logger.info(f'combat_once out of combat break {e}')
+        except BaseException:
+            reviews.finish(self, 'interrupted')
+            raise
         self.combat_end()
         if self.switch_healer_enabled():
             self.switch_healer()
@@ -673,6 +720,8 @@ class BaseCombatTask(CombatCheck):
             f'switch_cd={switch_cd} last_switch_time={char.last_switch_time:.3f}')
 
     def _log_switch_choice(self, current_char, target, has_intro, reason):
+        if self.combat_review:
+            self.combat_review.record('choice', target.index, reason)
         logger.info(
             f'switch selection result current={current_char}({current_char.char_type}) '
             f'target={target}({target.char_type}) has_intro={has_intro} reason={reason}')
@@ -752,10 +801,13 @@ class BaseCombatTask(CombatCheck):
         else:
             self.support_chain_without_intro = getattr(self, 'support_chain_without_intro', 0) + 1
 
+    def switchable(self, char):
+        return True
+
     def _choose_switch_target(self, current_char, has_intro, target_low_con=False):
         candidates = [
             char for char in self.chars
-            if char is not None and char != current_char
+            if char is not None and char != current_char and self.switchable(char)
         ]
         if not candidates:
             return current_char
@@ -784,6 +836,15 @@ class BaseCombatTask(CombatCheck):
                 current_char, current_char, has_intro, 'no_candidate_above_no_priority')
 
         highest_priority = max(priority for priority, _ in prioritized_candidates)
+        if (getattr(self, 'rotation_status', None) == 'builtin' and highest_priority < SwitchPriority.MUST
+                and self.combat_start > 0 and not has_intro and not target_low_con):
+            waiting = [(self.time_elapsed_accounting_for_freeze(max(c.last_switch_time, self.combat_start)), c)
+                       for _, c in prioritized_candidates if not self._target_has_switch_cd(c)
+                       and (c.is_main_dps or not self._support_chain_limit_reached(current_char))]
+            if waiting:
+                elapsed, oldest = max(waiting, key=lambda pair: pair[0])
+                if elapsed > (25 if oldest.is_main_dps else 40):
+                    return self._log_switch_choice(current_char, oldest, has_intro, 'off_field_timeout')
         candidates = [char for priority, char in prioritized_candidates if priority == highest_priority]
 
         if has_intro:
@@ -830,6 +891,7 @@ class BaseCombatTask(CombatCheck):
             target_low_con (bool, optional): 是否优先切换到协奏值较低的角色。默认为 False。
         """
         has_intro = free_intro
+        self._watch = None
         current_con = 0
         self.update_lib_portrait_icon()
         if not has_intro:
@@ -857,6 +919,8 @@ class BaseCombatTask(CombatCheck):
         from src.char.ShoreKeeper import ShoreKeeper
         last_click = 0
         start = time.time()
+        if self.combat_review:
+            self.combat_review.record('request', switch_to.index, bool(has_intro))
         while True:
             in_team, current_index, _ = self.in_team()
             already_switched = in_team and current_index == switch_to.index
@@ -880,11 +944,15 @@ class BaseCombatTask(CombatCheck):
                         logger.info(
                             f'switch_next_char refreshed target after intro became available: '
                             f'{switch_to}')
+                        if self.combat_review:
+                            self.combat_review.record('request', switch_to.index, True)
                 self._apply_intro_flags(current_char, switch_to, has_intro)
                 if has_intro:
                     current_char.f_break(check_f_on_switch=True)
             if not already_switched:
                 if switch_to.wait_switch():
+                    if now - start > 10:
+                        self.raise_not_in_combat('failed switch chars')
                     self.click()
                     self.sleep(0.1)
                     continue
@@ -919,6 +987,9 @@ class BaseCombatTask(CombatCheck):
                 current_char.switch_out(con_full=has_intro)
                 switch_to.is_current_char = True
                 switch_to.last_switch_in_time = time.time()
+                if self.combat_review:
+                    self.combat_review.record('switch', switch_to.index)
+                self._show_rotation(switch_to)
                 self._record_switch_chain(current_char, switch_to, has_intro)
                 if has_intro:
                     current_time = time.time()
@@ -1002,6 +1073,7 @@ class BaseCombatTask(CombatCheck):
 
     def combat_end(self):
         """战斗结束时调用的清理方法。"""
+        reviews.finish(self, 'ended')
         current_char = self.get_current_char(raise_exception=False)
         if current_char:
             current_char.on_combat_end(self.chars)
@@ -1035,16 +1107,19 @@ class BaseCombatTask(CombatCheck):
             timeout (float): 休眠的秒数。
             check_combat (bool, optional): 是否在休眠前检查战斗状态。默认为 True。
         """
+        self._guard_rotation()
         if self.skip_combat_check:
             return
         # self.log_debug(f'sleep_check {self._in_combat}')
         if self._in_combat:
             self.next_frame()
+            self.check_team_changed()
             if not self.in_combat():
                 self.raise_not_in_combat('sleep check not in combat')
 
     def check_combat(self):
         """检查当前是否处于战斗状态, 如果不是则抛出异常。"""
+        self._guard_rotation()
         if self.skip_combat_check:
             return
         if self._in_combat and not self.in_combat():
@@ -1126,6 +1201,7 @@ class BaseCombatTask(CombatCheck):
         self.combat_start = time.time()
         self.support_chain_without_intro = 0
         if len(self.chars) >= 2:
+            self._show_rotation(self.get_current_char())
             if self._char_identity(self.chars) != previous_char_identity:
                 translated_names = []
                 for c in self.chars:
@@ -1142,6 +1218,21 @@ class BaseCombatTask(CombatCheck):
                 for c in self.chars:
                     self.log_info(self.tr('loaded chars success {c} {confidence}').format(c=c, confidence=c.confidence))
             return True
+
+    def _show_rotation(self, char):
+        if not char or not getattr(self, '_app', None):
+            return
+        status = getattr(self, 'rotation_status', 'unconfirmed')
+        label = {'import': self.tr('Imported'), 'builtin': self.tr('Built in'),
+                 'fallback': self.tr('Loading failed · using built-in code'),
+                 'unconfirmed': self.tr('Team not confirmed')}.get(status, status)
+        title = getattr(self, 'rotation_title', '')[:60]
+        digest = (getattr(self, 'rotation_id', '') or '')[:7]
+        actor = self.tr(mismatched_names.get(char.name, char.name))
+        text = ' · '.join(filter(None, (label, title, digest, actor, capture_name(self))))
+        if text != getattr(self, '_last_rotation_label', None):
+            self._last_rotation_label = text
+            self.info_set('Rotation', text)
 
     @staticmethod
     def _char_identity(chars):
@@ -1237,6 +1328,8 @@ class BaseCombatTask(CombatCheck):
         box = self.get_con_box()
         target_index = self._ensure_ring_index()
         percent = self.measure_con_arc(box.crop_frame(self.frame), target_index)
+        if self.combat_review:
+            self.combat_review.record('concerto', self.combat_review.last_slot, round(float(percent), 2))
         box.confidence = percent
         self.draw_boxes(f'is_con_full_{self}', box)
         return percent

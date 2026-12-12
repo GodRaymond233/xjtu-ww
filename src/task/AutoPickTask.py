@@ -44,6 +44,10 @@ class AutoPickTask(TriggerTask, BaseWWTask):
                               threshold=0.8)
             if not f:
                 return combat.check_abyss_start(False)
+            if getattr(combat, 'config', None) and combat.config.get('Manual challenge start') is True:
+                combat.check_abyss_start(True)
+                if self.scene.abyss_start_seen_at is not None:
+                    return False
             percent = self.calculate_color_percentage(f_white_color, f)
             if percent < 0.5:
                 combat.check_abyss_start(True)

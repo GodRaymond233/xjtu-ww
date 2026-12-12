@@ -8,7 +8,8 @@ from ok.task.exceptions import TaskDisabledException, WaitFailedException
 from src.task.BaseWWTask import LOGIN_TEXTS
 from src.task.MouseResetTask import MouseResetTask
 from src.task.MultiAccountDailyTask import (
-    MultiAccountDailyTask, combo_items, combo_selected_item, select_combo_item,
+    MultiAccountDailyTask, combo_items, combo_selected_item, finish_account_login, select_combo_item,
+    select_open_account,
 )
 from src.task.WWOneTimeTask import WWOneTimeTask
 from src.task.account.MultiAccountConfigStore import (
@@ -16,6 +17,7 @@ from src.task.account.MultiAccountConfigStore import (
     resolve_task, validate_accounts,
 )
 from src.task.account.RuntimeTaskConfig import account_task_config, isolated_task_configs
+from src.task.account.DailyProgress import daily_account
 from src.task.task_icons import task_icon
 
 
@@ -70,6 +72,7 @@ class MultiAccountConfigTask(MultiAccountDailyTask):
             except (OSError, ValueError) as error:
                 self.log_warning(self.tr('Failed to save account run history: {error}').format(error=error))
         completed = []
+        incomplete = []
         self.info_set('状态', '执行中')
         self.info_set('已完成', completed.copy())
         try:
@@ -90,7 +93,7 @@ class MultiAccountConfigTask(MultiAccountDailyTask):
                         if task is None:
                             self.log_info(self.tr('Login successful; task is set to None, skipping.'))
                         else:
-                            with account_task_config(task, account['config']):
+                            with daily_account(account['account_key']), account_task_config(task, account['config']):
                                 self.run_task_by_class(type(task))
                         self.ensure_main(time_out=100)
                         self._switch_to_login()
@@ -100,10 +103,15 @@ class MultiAccountConfigTask(MultiAccountDailyTask):
                 except Exception as error:
                     record_result(account, 'failed', str(error))
                     raise
+                if summary := getattr(task, 'daily_summary', ''):
+                    record_result(account, 'failed', summary)
+                    incomplete.append(display_account(account['account_key']))
+                    self.info_set('未完成', incomplete.copy())
+                    continue
                 record_result(account, 'success')
                 completed.append(display_account(account['account_key']))
                 self.info_set('已完成', completed.copy())
-            self.info_set('状态', '全部完成')
+            self.info_set('状态', '部分账号未完成' if incomplete else '全部完成')
         except TaskDisabledException:
             self.info_set('状态', '已停止')
             raise
@@ -195,6 +203,8 @@ class MultiAccountConfigTask(MultiAccountDailyTask):
                     raise WaitFailedException(self.tr('Account {account} not found in the login list').format(account=display_account(account_key)))
                 self.sleep(1)
                 current = self._detect_current_account_from_login()
+                if not current and select_open_account(self, account_key):
+                    current = self._detect_current_account_from_login()
                 if account_key_from_ocr(current) == account_key:
                     break
                 self.log_info(self.tr('Account confirmation mismatch; retrying {attempt}/5').format(attempt=attempt + 1))
@@ -213,16 +223,8 @@ class MultiAccountConfigTask(MultiAccountDailyTask):
             MultiAccountConfigTask._select_target_account(self, account_key)
             previous_cursor_mode = getattr(self, '_login_cursor_active', False)
             try:
-                self._login_cursor_active = True
-                self.sleep(4)
-                login = self.find_boxes(self.ocr(), boundary=self.box_of_screen(0.3, 0.3, 0.7, 0.8),
-                                        match=LOGIN_TEXTS)
-                if login:
-                    self.click(login, after_sleep=3)
-                else:
-                    self.click_relative(0.5, 0.568, hcenter=True, vcenter=True, after_sleep=3)
-                self.logged_in = False
-                self.ensure_main(time_out=180)
+                self._login_cursor_active = not getattr(getattr(self, 'hwnd', None), 'is_child_session', False)
+                finish_account_login(self)
                 self.log_info(self.tr('{account} logged in successfully').format(account=display_account(account_key)))
             finally:
                 self._login_cursor_active = previous_cursor_mode

@@ -1,5 +1,6 @@
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import src.task.MultiAccountDailyTask as multi_account_module
 from ok.task.exceptions import WaitFailedException
@@ -100,7 +101,7 @@ class TestMultiAccountDailyTask(unittest.TestCase):
             def info_set(self, *args):
                 pass
 
-            def click(self, account, after_sleep=0):
+            def click(self, account, down_time=0, after_sleep=0):
                 self.clicked.append(account.name)
 
             def log_info(self, *args):
@@ -156,8 +157,41 @@ class TestMultiAccountDailyTask(unittest.TestCase):
         self.assertEqual(account, "Display Name")
 
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_child_session_uses_visible_list_and_verifies_selection_before_login(self):
+        first, second = '123****1234', '234****2345'
+        task = Mock()
+        task.hwnd = SimpleNamespace(is_child_session=True, hwnd=99)
+        task._login_combo = MultiAccountDailyTask._login_combo.__get__(task)
+        task.executor.get_task_by_class.return_value = None
+        task.do_find_account_drop_down.return_value = None
+        task.wait_until.return_value = second
+        task._detect_current_account_from_login = MultiAccountDailyTask._detect_current_account_from_login.__get__(task)
+        task._same_account = MultiAccountDailyTask._same_account.__get__(task)
+        rows = [SimpleNamespace(name=name, y=y) for y, name in enumerate((first, first, second))]
+        task.ocr.side_effect = [rows, rows[::-1], rows[-1:]]
+        task.tr = str
+        with patch.object(multi_account_module, 'find_login_combo') as combo:
+            self.assertEqual(second, MultiAccountDailyTask._select_and_login_account(task))
+            combo.assert_not_called()
+        self.assertEqual(['home', 'down', 'enter'], [call.args[0] for call in task.send_key.call_args_list])
+        task.find_boxes.assert_not_called()
+        task.click_relative.assert_not_called()
+        task.ensure_main.assert_called_once_with(time_out=180)
+        self.assertFalse(task.logged_in)
+
+    def test_mismatch_followed_by_stuck_dropdown_never_logs_into_the_displayed_account(self):
+        task = Mock()
+        task.tr = str
+        task.executor.get_task_by_class.return_value = None
+        task._login_combo.return_value = None
+        task.do_find_account_drop_down.side_effect = [None, True, True, True, True]
+        task.wait_until.return_value = '123****1234'
+        task._detect_current_account_from_login.return_value = '234****2345'
+        task._same_account = MultiAccountDailyTask._same_account.__get__(task)
+        with self.assertRaises(WaitFailedException):
+            MultiAccountDailyTask._select_and_login_account(task)
+        task.ensure_main.assert_not_called()
+        task.send_key.assert_not_called()
 
 
     def test_selection_ends_the_sweep_once_every_detected_account_is_done(self):
@@ -179,6 +213,7 @@ if __name__ == "__main__":
                 self.logs = []
 
             _is_done = MultiAccountDailyTask._is_done
+            _login_combo = lambda self: None
             _click_account_in_list = MultiAccountDailyTask._click_account_in_list
 
             def ocr(self, match=None):
@@ -200,7 +235,7 @@ if __name__ == "__main__":
                 pass
 
             def find_account_drop_down(self):
-                return object()
+                return AccountBox("dropdown")
 
             def do_find_account_drop_down(self):
                 return None
@@ -214,7 +249,7 @@ if __name__ == "__main__":
         task = FakeTask()
 
         self.assertIsNone(MultiAccountDailyTask._select_and_login_account(task))
-        self.assertEqual(task.clicked, [])
+        self.assertEqual(task.clicked, ["dropdown"])
 
     def test_selection_still_fails_when_no_account_is_readable(self):
         class FakeExecutor:
@@ -230,6 +265,7 @@ if __name__ == "__main__":
                 self.clicked = []
 
             _is_done = MultiAccountDailyTask._is_done
+            _login_combo = lambda self: None
             _click_account_in_list = MultiAccountDailyTask._click_account_in_list
 
             def ocr(self, match=None):
@@ -239,7 +275,7 @@ if __name__ == "__main__":
                 pass
 
             def click(self, account, after_sleep=0):
-                self.clicked.append(account.name)
+                self.clicked.append(account)
 
             def log_info(self, *args):
                 pass
@@ -264,3 +300,7 @@ if __name__ == "__main__":
 
         with self.assertRaises(WaitFailedException):
             MultiAccountDailyTask._select_and_login_account(FakeTask())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -83,6 +83,17 @@ class TestPortableUpdate(unittest.TestCase):
             self.assertEqual(portable_update.find_update('v1.3.0'), portable_update.Release(**mirror))
             github.assert_not_called()
 
+    def test_update_summary_is_optional_plain_text_and_link_is_version_bound(self):
+        mirror = dict(version='v1.4.0', sha256='a' * 64, size=300, summary='<img src="url">',
+                      summary_zh='多账号用户建议升级。\n修复副本重登。', url='https://example.org/')
+        with patch.object(portable_update, 'urlopen', return_value=io.BytesIO(json.dumps(mirror).encode())):
+            release = portable_update.find_update('v1.3.0')
+        self.assertEqual(release.summary, '')
+        self.assertEqual(release.summary_zh, '多账号用户建议升级。 修复副本重登。')
+        self.assertEqual(release.notes_url, portable_update.RELEASES + '/tag/v1.4.0')
+        with self.assertRaises(ValueError):
+            _ = portable_update.Release('v1.4.0/../other').notes_url
+
     def test_old_or_unavailable_manifest_can_fall_back_to_github(self):
         old = {'version': 'v1.3.0', 'sha256': 'a' * 64, 'size': 300}
         for mirror in (io.BytesIO(json.dumps(old).encode()), OSError('CNB unavailable')):

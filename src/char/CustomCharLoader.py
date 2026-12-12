@@ -22,6 +22,7 @@ CUSTOM_TEAM_FOLDER = "custom_teams"
 TEAM_MANIFEST_FILE = "team.json"
 TEAM_CODE_MODE_IMPORT = "import"
 TEAM_CODE_MODE_BUILTIN = "builtin"
+TEAM_CODE_OVERRIDE_BUILTIN = "builtin"
 TEAM_CODE_STATE_NONE = "none"
 TEAM_IMPORT_SUFFIX = ".import.py"
 
@@ -307,6 +308,10 @@ def team_code_state(team):
     return get_team_code_mode(class_names)
 
 
+def team_runs_custom_code(team):
+    return team_code_state(team) == TEAM_CODE_MODE_IMPORT
+
+
 def normalize_team_code(team):
     """Complete the imported copies older versions left behind half written.
 
@@ -386,6 +391,7 @@ def changed_import_members(team, codes):
     return changed
 
 
+@_team_code_transaction
 def save_team_code_as_import(team, codes):
     """Save `codes` ({class name: code}) and make the whole team's current code its imported code.
 
@@ -394,6 +400,8 @@ def save_team_code_as_import(team, codes):
     """
     class_names = normalize_team(team)
     snapshot = team_import_snapshot(class_names, codes)
+    from src.char.TeamVariants import stash_current
+    stash_current(class_names)
     _write_team_code(class_names, {name: snapshot[name] for name in codes}, snapshot, TEAM_CODE_MODE_IMPORT)
 
 
@@ -502,25 +510,23 @@ def clear_team_char_cache(team=None, char_cls_or_name=None):
         clear_builtin_code_cache()
         return
     team_key = get_team_key(team)
-    if char_cls_or_name is None:
-        for key in [key for key in _team_class_cache if key[0] == team_key]:
+    member = _get_class_name(char_cls_or_name) if char_cls_or_name is not None else None
+    for key in list(_team_class_cache):
+        if key[0] == team_key and (member is None or key[1] == member):
             _team_class_cache.pop(key, None)
-    else:
-        _team_class_cache.pop((team_key, _get_class_name(char_cls_or_name)), None)
     clear_builtin_code_cache()
 
 
 @_team_code_transaction
-def load_team_char_class(char_cls, team, strict=False):
+def load_team_char_class(char_cls, team, strict=False, folder=None):
     class_names = normalize_team(team)
     if char_cls.__name__ not in class_names:
         return char_cls
-    path = get_custom_team_folder(class_names) / f"{char_cls.__name__}.py"
-    manifest = read_team_manifest(class_names)
-    if manifest.get('code_mode') != TEAM_CODE_MODE_IMPORT:
+    if folder is None and get_team_code_mode(class_names) != TEAM_CODE_MODE_IMPORT:
         return char_cls
+    path = (Path(folder) if folder else get_custom_team_folder(class_names)) / f"{char_cls.__name__}.py"
     if not path.exists():
-        if strict and get_custom_team_folder(class_names).is_dir():
+        if strict and (folder or get_custom_team_folder(class_names).is_dir()):
             raise RuntimeError(f'Missing team character: {path.name}')
         return char_cls
     try:
@@ -535,7 +541,7 @@ def load_team_char_class(char_cls, team, strict=False):
 
 def _load_team_char_class_from_file(char_cls, team, path):
     team_key = get_team_key(team)
-    cache_key = (team_key, char_cls.__name__)
+    cache_key = (team_key, char_cls.__name__, path.parent)
     stat = path.stat()
     cached = _team_class_cache.get(cache_key)
     if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
@@ -547,7 +553,7 @@ def _load_team_char_class_from_file(char_cls, team, path):
     return custom_cls
 
 
-def export_custom_team(team, destination, name, description, author, version, allow_builtin=False):
+def export_custom_team(team, destination, name, description, author, version, allow_builtin=False, details=None):
     class_names = normalize_team(team)
     values = {"name": name, "description": description, "author": author, "version": version}
     for field, value in values.items():
@@ -559,6 +565,12 @@ def export_custom_team(team, destination, name, description, author, version, al
         raise ValueError("Team does not exist")
     normalized_name = re.sub(r"\s+", "_", values["name"])
     manifest = dict(values)
+    if details is not None:
+        from src.char.TeamDetails import read_details
+        manifest["details"] = read_details({"details": details}, class_names)
+        if not manifest["details"]:
+            raise ValueError("Invalid rotation details")
+        manifest["details"]["notes"] = values["description"]
     manifest["name"] = normalized_name
     manifest["team"] = ", ".join(sorted(
         (get_english_char_name(class_name) for class_name in class_names), key=str.casefold
@@ -601,6 +613,11 @@ def inspect_team_archive(archive_path):
             manifest = json.loads(archive.read(TEAM_MANIFEST_FILE).decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as e:
             raise ValueError("team.json is not valid JSON") from e
+        if not isinstance(manifest, dict):
+            raise ValueError("team.json must contain an object")
+        # Provenance is assigned only after comparing the archive with our verified index.
+        for key in ("script_sha256", "workshop_sha256", "workshop_filename", "builtin_sha256", "code_mode"):
+            manifest.pop(key, None)
         for field in ("name", "description", "author", "version", "team"):
             if not isinstance(manifest.get(field), str) or not manifest[field].strip():
                 raise ValueError(f"team.json requires a non-empty {field}")
@@ -617,7 +634,7 @@ def inspect_team_archive(archive_path):
         class_names = normalize_team(char_classes)
         codes = {}
         expected = {TEAM_MANIFEST_FILE, *(f"{name}.py" for name in class_names)}
-        if set(names) != expected:
+        if len(names) != len(expected) or set(names) != expected:
             raise ValueError("Archive must contain team.json and exactly the team's 3 Python files")
         for class_name in class_names:
             try:
@@ -658,6 +675,9 @@ def import_custom_team(archive_info):
                 char_classes[class_name], temp_folder / f"{class_name}.py",
                 f"xjtu_import_validation_{temp_folder.name}_{class_name}",
             )
+        if folder.is_dir():
+            from src.char.TeamVariants import stash_current
+            stash_current(class_names)
         backup = folder.with_name(folder.name + ".backup")
         if backup.exists():
             shutil.rmtree(backup)

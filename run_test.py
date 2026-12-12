@@ -2,6 +2,7 @@
 
 import faulthandler
 import os
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -20,7 +21,12 @@ def main():
     faulthandler.dump_traceback_later(120, repeat=True)
     # TaskExecutor.ocr_lib still loads real models synchronously when a test
     # needs OCR. Template-only tests never start the native model loader.
-    with patch('ok.task.TaskExecutor.TaskExecutor.init_default_ocr', lambda self: None), \
+    from config import config
+    from ok.util.config import Config
+    with tempfile.TemporaryDirectory(prefix='xjtu-ww-tests-', ignore_cleanup_errors=True) as folder, \
+            patch.dict(config, config_folder=folder, screenshots_folder=os.path.join(folder, 'screenshots')), \
+            patch.object(Config, 'config_folder', folder), \
+            patch('ok.task.TaskExecutor.TaskExecutor.init_default_ocr', lambda self: None), \
             patch('ok.task.task.BaseTask.tr', translate_for_test):
         unittest.main(module=None, verbosity=2)
 

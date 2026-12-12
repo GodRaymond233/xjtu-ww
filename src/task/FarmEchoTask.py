@@ -127,18 +127,24 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
         # 领奖/月卡重试会再次进入 run, 已有计数时不重新计时
         if not self.info.get('Echo Count'):
             self.start_time = time.time()
+        self.daily_result = False
         WWOneTimeTask.run(self)
         self.use_liberation = self.config.get('Use Liberation')
         try:
-            return self.do_run()
-        except TaskDisabledException as e:
-            pass
+            result = self.do_run()
+            self.daily_result = result is not False
+            return result
+        except TaskDisabledException:
+            # Stopping a nested task must also stop its daily or account runner.
+            owner = getattr(self.executor, 'current_task', None)
+            if isinstance(owner, WWOneTimeTask) and owner is not self:
+                raise
         except Exception as e:
             logger.error('farm 4c error, try handle monthly card', e)
             # 有上限: 认不出的双按钮弹窗会被当成领奖弹窗关掉, 重进后又弹, 无限循环 (#1649)
             if retries > 0 and (self.handle_claim_button() or self.handle_monthly_card()
                                 or self.handle_cloud_disconnect()):
-                self.run(retries - 1)
+                return self.run(retries - 1)
             else:
                 raise
 
@@ -229,7 +235,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                 if recovery_retries >= max_recovery_retries:
                     self.log_info(self.tr('farm 4c: exceeded recovery retries ({max_recovery_retries}), stop farming').format(max_recovery_retries=max_recovery_retries),
                                   notify=True)
-                    return
+                    return False
                 count = round_start_count  # 死亡那一轮不计入刷取次数
                 if self.is_revived:
                     continue
@@ -273,6 +279,8 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                 self._just_entered_boss_realm = True
             else:
                 walk_result = self.walk_after_boss_teleport()
+        except TaskDisabledException:
+            raise
         except Exception as e:
             raise RuntimeError(self.tr('Teleport to boss failed')) from e
 
@@ -441,7 +449,7 @@ class FarmEchoTask(WWOneTimeTask, BaseCombatTask):
                 if self.walk_until_f(time_out=20, check_combat=True, running=True):
                     self.scroll_and_click_buttons()
                 self.wait_until(self.in_combat, raise_if_not_found=False, time_out=300)
-            if boss in ('Fenrico'):
+            if boss == 'Fenrico' and not self._in_realm:
                 while self.find_f_with_text():
                     self.sleep(1)
                     self.incr_drop(self.pick_echo())

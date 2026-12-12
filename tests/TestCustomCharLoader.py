@@ -316,6 +316,12 @@ class Mortefi(BuiltinMortefi):
                 self.assertEqual([type(char) for char in task.chars], list(team))
                 get_team_char_file(team, Verina).write_text(original, encoding='utf-8')
                 clear_team_char_cache(team)
+        apply_team_char_classes(task, task.chars)
+        self.assertEqual(task.rotation_status, 'import')
+        get_team_import_file(team, Chixia).unlink()
+        apply_team_char_classes(task, task.chars)
+        self.assertEqual(task.rotation_status, 'fallback')
+        self.assertEqual([type(char) for char in task.chars], list(team))
 
     def test_built_in_mode_and_untouched_new_teams_follow_source_upgrades(self):
         team = (Mortefi, Chixia, Verina)
